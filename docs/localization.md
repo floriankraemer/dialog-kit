@@ -96,7 +96,32 @@ For another language, add a column with the locale code and translate the cells.
 
 `ILocalizer.Translate` replaces `{name}` placeholders from its `args` dictionary. Write `Welcome back, {player}.` in the fallback and keep the same placeholder in every translation. A placeholder with no matching argument stays as written.
 
-The session translates its lines, prompts and option texts without arguments, so placeholders in dialog text are not filled in by the runtime. Use them in texts that your own code translates through `ILocalizer`.
+The session fills placeholders in every text it renders: line text, choice prompt, option texts, disabled reasons and the fallback of an AI line. Snapshot restore renders again with the current values.
+
+Built-in names (`DefaultTextArguments`):
+
+| Name | Value |
+|---|---|
+| `{character}` | Localized name of the character spoken to; empty without a character |
+| `{player}` | The player id |
+| `{variable}` | Each dialog-scoped variable declared in the graph's local variables, current value |
+
+Add game values with an `ITextArgumentsProvider` in `DialogServices.TextArguments`. Providers run after the built-ins in list order, so they can add names or override the built-in ones:
+
+```csharp
+public sealed class GameTextArguments : ITextArgumentsProvider
+{
+    public void Contribute(DialogContext context, IDictionary<string, object?> args)
+    {
+        args["gold"] = _wallet.Gold;
+        args["player"] = _profile.DisplayName;
+    }
+}
+
+var services = DialogServicesFactory.CreateInMemory(content) with { TextArguments = new[] { new GameTextArguments() } };
+```
+
+Unknown placeholders stay as written. Numbers are formatted with the invariant culture.
 
 ## Missing translation checks
 

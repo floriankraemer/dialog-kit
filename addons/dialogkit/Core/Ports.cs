@@ -113,6 +113,15 @@ public interface ILocalizer
     bool HasKey(string key, string locale);
 }
 
+/// <summary>
+/// Adds values for <c>{name}</c> placeholders in dialog text (player name, gold, time of day ...). Runs after the
+/// built-in <see cref="DefaultTextArguments"/>, so it may add to or override them.
+/// </summary>
+public interface ITextArgumentsProvider
+{
+    void Contribute(DialogContext context, IDictionary<string, object?> args);
+}
+
 #endregion
 
 #region Events

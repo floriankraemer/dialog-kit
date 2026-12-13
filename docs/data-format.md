@@ -34,7 +34,7 @@ exceptions into `parse_error` issues and keeps loading the other files.
 { "key": "merchant.greet", "text": "Welcome!" }
 ```
 
-`key` is the localization key, `text` the authored fallback (the source language). Both are optional when reading.
+`key` is the localization key, `text` the authored fallback (the source language). Both are optional when reading. Text may contain `{name}` placeholders (`{character}`, `{player}`, dialog variables, game-provided values); see [localization](localization.md#placeholders).
 Reading also accepts a plain string, which is read as key `""` and that string as fallback. Writing always uses
 the object form.
 
