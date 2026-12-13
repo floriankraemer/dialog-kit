@@ -137,7 +137,7 @@ The process speaks MCP (line-delimited JSON-RPC 2.0, protocol versions 2025-11-2
 
 Supported methods: `initialize` (echoes the client's protocol version when supported, else the latest; capability `tools`; server name `dialogkit`), `notifications/initialized` (no reply), `ping`, `tools/list` and `tools/call`. A tool result has `content` (one text item with the JSON or the error message), `structuredContent` (the data, as an object) and `isError`. Unknown methods give error `-32601`, malformed JSON `-32700`.
 
-`mcp-server/smoke.ps1` runs the server against a copy of `demo/content` and plays one dialog. Run it with `pwsh mcp-server/smoke.ps1`.
+`mcp-server/smoke.ps1` runs the server against a copy of `demo/content` and plays one dialog. Run it with `pwsh mcp-server/smoke.ps1`. See "Bridges in Godot" below for the bridge smoke test.
 
 ### Local mode
 
@@ -185,7 +185,7 @@ Environment variables:
 | Variable | Meaning |
 | --- | --- |
 | `DIALOGKIT_CONTENT_DIR` | Content root for local mode. Writes never leave this folder |
-| `DIALOGKIT_MCP_PORT` | Port of the editor bridge. When set, calls are forwarded to the editor |
+| `DIALOGKIT_MCP_PORT` | Port of a bridge. For the stdio server: forward calls to it. For Godot (editor plugin, runtime bridge): listen on it. Unset or 0: off |
 | `DIALOGKIT_AI_PROVIDER` | `anthropic`, `ollama` or `mock`. See [ai.md](ai.md) |
 | `ANTHROPIC_API_KEY` | Key for `AnthropicProvider`. Set it in your shell, not in `.mcp.json`, if the file is committed |
 
@@ -199,3 +199,37 @@ To work with a live editor, add `"DIALOGKIT_MCP_PORT": "<port>"` to `env`.
 - Tools marked read-only do not change content. A client can use that to ask for approval only on writes. `dialog_export_localization` writes files and is not marked read-only.
 - Loopback is not authentication. Any local process can connect to an enabled bridge. Turn it on only while you work.
 - `dialog_ai_generate_line` can spend money on cloud providers. Use `mock` or `ollama` for experiments.
+
+## Bridges in Godot
+
+Both bridges use `LineBridgeServer` (`addons/dialogkit/Godot/Mcp/`), the transport of the line protocol. It is a Godot `TcpServer` bound to `127.0.0.1`, polled from `_Process` on the main thread, so tool calls run on the main thread and may touch the editor or the scene tree. A slow call (an AI provider, for example) blocks the frame. The server accepts one client at a time and closes any other connection while a client is attached. A request line over 1 MiB is answered with an error and the connection is closed. `BridgePort.Resolve()` reads the port from `DIALOGKIT_MCP_PORT` (1 to 65535); anything else means off.
+
+### Editor bridge
+
+`DialogKitPlugin` starts the bridge when it finds a port: first `DIALOGKIT_MCP_PORT`, then the project setting `dialogkit/mcp_port` (default 0, off). Start Godot from a shell that has the variable set, or set the project setting, then enable the plugin. The Output panel shows `DialogKit MCP bridge listening on 127.0.0.1:<port>` once. If the port is busy, the editor logs a warning and runs without the bridge.
+
+Tool context: the same `GodotWorkspace` as the panel (the `dialogkit/content_root` folder), the built-in handler registry, `DialogEditorSurface` over the panel and `AiProviderFactory.FromEnvironment()`. So graph edits appear in the open graph and can be undone. Changing the content folder in the browser rebuilds the tool host.
+
+To use it from Claude Code, add `"DIALOGKIT_MCP_PORT": "<port>"` to the `env` of the server in `.mcp.json`, with the same port as the editor.
+
+### Runtime bridge
+
+`DialogMcpRuntimeBridge` (a node, `[GlobalClass]`) lets a client inspect and drive a running game. Add it to a scene and call `Initialize`:
+
+```csharp
+bridge.Initialize(engine, workspace, aiProvider); // workspace and provider are optional
+```
+
+It is active only in debug builds (`OS.IsDebugBuild()`) and only when a port resolves: the exported `Port` property, or when that is 0, `DIALOGKIT_MCP_PORT`. Release builds never listen. Without a workspace the content tools see an empty workspace. Editor tools answer `No editor attached`.
+
+Extra tools (`DialogRuntimeTools`, an `IDialogMcpToolContributor`). Every `DialogRunner` in the scene tree joins the group `dialogkit_runners`.
+
+| Tool | Read-only | Arguments | Result |
+| --- | --- | --- | --- |
+| `dialog_runtime_sessions` | yes | none | `sessions`: `runner` (node path), `running`, and for a runner with a session `session`, `graph`, `node`, `character`, `finished`, `step` (same shape as simulation steps) and `transcript` |
+| `dialog_runtime_choose` | no | `option`*, `runner` (path or index; optional when there is one runner) | The runner's session after the choice. Fails when the dialog is not at a choice or the option is missing or disabled |
+
+### Smoke tests
+
+- `pwsh mcp-server/smoke.ps1`: stdio server in local mode on a copy of `demo/content`.
+- `pwsh mcp-server/smoke-bridge.ps1`: headless Godot runs `tests/godot/bridge_host.tscn` (a `LineBridgeServer` over a copy of `demo/content`), and the stdio server forwards to it. Needs the Godot 4.8 console executable (`GODOT_EXE`). It stops only the processes it started and prints `SMOKE OK`.

@@ -18,6 +18,9 @@ public partial class DialogRunner : Node
     public const string PlayerNameKey = "dialogkit.speaker.player";
     public const string NarratorNameKey = "dialogkit.speaker.narrator";
 
+    /// <summary>Scene tree group every runner joins while it is in the tree (used by the runtime MCP bridge).</summary>
+    public const string GroupName = "dialogkit_runners";
+
     /// <summary>A line is to be displayed; call <see cref="Advance"/> to continue.</summary>
     [Signal] public delegate void LineShownEventHandler(string speakerId, string speakerName, string text, bool aiGenerated);
     /// <summary>Options to pick from; <paramref name="options"/> holds {id, text, enabled, reason} dictionaries.</summary>
@@ -57,6 +60,8 @@ public partial class DialogRunner : Node
     public void Advance() => Drive(s => s.AdvanceAsync());
 
     public void Choose(string optionId) => Drive(s => s.ChooseAsync(optionId));
+
+    public override void _EnterTree() => AddToGroup(GroupName);
 
     public override void _ExitTree() => Unsubscribe();
 

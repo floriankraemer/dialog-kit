@@ -1,45 +1,51 @@
 # Editor
 
-This page describes the Dialog editor tab of the Godot plugin. The plugin code is guarded by `#if TOOLS`, so it is absent from exported games. Logic sits in the pure class `GraphEditorModel`. The Godot controls only draw it and forward input.
+This page describes the Dialog editor of the Godot plugin as it is built. The plugin code is guarded by `#if TOOLS`, so it is absent from exported games. Logic sits in pure classes such as `GraphEditor` (in `Authoring`). The Godot controls in `addons/dialogkit/Editor/` draw it and forward input.
 
 ## Main screen
 
-Enabling the plugin adds a "Dialog" tab next to 2D, 3D and Script. The tab has four areas.
+Enabling the plugin adds a "Dialog" dock to the editor's main screen, next to 2D, 3D and Script. The plugin uses `EditorDock` with `DefaultSlot = MainScreen` (`EditorPlugin.AddDock`) and removes it again when the plugin is disabled. The content lives under the project setting `dialogkit/content_root` (default `res://dialog`).
 
-- **Content list (left).** Characters, factions and dialogs found in the content folder. Create, duplicate, rename and delete items here. Characters and factions open in the inspector.
-- **Graph editor (center).** A `GraphEdit` with one `GraphNode` per dialog node. Drag nodes to move them (positions are stored in `DialogGraph.Layout`). Draw a connection between ports to set `Next`, an option `Target`, a branch route or a jump. An auto-layout command arranges nodes left to right from the entry node.
-- **Inspector (right).** Edits the selected node, option, character or faction. Forms for conditions and effects are generated from each handler's `ParamSchema`, so handlers from extensions get the same controls as built-in ones. Reference parameters show pickers filled from content.
-- **Bottom panels.** The validator and the preview.
+The panel has a toolbar, three columns and a status line.
 
-## Node editing
+- **Toolbar.** Save, Undo, Redo, Auto layout, Validate, Add node, and the title of the open dialog.
+- **Content browser (left).** A text field with the content folder and a Set button, then three lists: Dialogs, Characters and Factions. New, Rename and Delete work on the selected item of the active list. Picking a new folder stores it in `dialogkit/content_root` and reloads everything.
+- **Graph view (center).** A `GraphEdit` with one `GraphNode` per dialog node. Drag nodes to move them (positions are stored in the dialog's layout). Connect ports to set a `Next`, an option target, a branch route or a jump. Auto layout arranges nodes from the entry node.
+- **Tabs (right).** Node, Graph, Character (also used for factions), Validate and Preview.
 
-- Add nodes from a menu or by dragging from an open port. Node kinds: line, choice, branch, action, jump, AI line, end, and every registered custom node type.
-- A choice node lists its options. Each option has text, condition, visibility (hide or show disabled), disabled reason, effects, events, target and a once-only flag.
-- Conditions are edited as a tree of all, any, not and leaf entries.
-- Text fields for `LocalizedText` show the key and the fallback. The key can be filled from the key scheme.
+## Tabs
 
-## Validator panel
+- **Node.** Edits the selected node: its fields, and for choice nodes its options (text, condition, visibility, disabled reason, effects, events, target, once-only). Forms for conditions and effects are generated from each handler's `ParamSchema`, so handlers from extensions get the same controls as built-in ones. Reference parameters get pickers filled from the content. `LocalizedText` fields show the key and the fallback text, and the key can be filled from the key scheme.
+- **Graph.** The graph's character, its entry node and its dialog-scoped variables as a JSON object.
+- **Character.** Opens when you pick a character or faction in the browser, and when you open a dialog (it shows the dialog's character). Edit the fields, then press **Save character** or **Save faction**. These are not part of the dialog's undo history; the button writes the file.
+- **Validate.** **Validate all** runs `DialogValidator` over every dialog and lists the issues with a severity icon. It also runs from the toolbar. Unreadable files show up as `parse_error` issues. Click an issue to open its dialog and select the node. The validator sees the unsaved edits of open dialogs.
+- **Preview.** Plays the open dialog with in-memory services. The player's context is typed as text, one `key=value` per line:
+  - standing: `elder=20` (character id = number)
+  - faction standing: `guild=15`
+  - quest states: `q1=active` (`not_started`, `active`, `completed`, `failed`)
+  - variables: `player.met=true` (`scope.name=JSON`, scope is `global`, `player`, `character` or `dialog`)
+  - locale: a single field, default `en`
 
-`DialogValidator` runs after each change and lists issues by severity: dangling targets, unreachable nodes, unknown handler types, missing required parameters, empty fallbacks on AI lines, and missing translations for the locales you pick. Clicking an issue selects the node. Errors block nothing in the editor but fail CI checks.
+  **Start**, **Start at selected** (begins at the selected node) and **Restart** run the dialog; lines have a Continue button and choices become buttons, with disabled options showing their reason. Events are listed. The node being played is highlighted in the graph. The preview uses unsaved edits and changes only its own state.
 
-## Preview simulator
+## Editing and saving
 
-The preview plays the open graph with in-memory services. You can set the player's standing, faction standing, quest states and variables, then start the dialog and click through lines and options. Disabled options show their reason. Published events appear in a log. AI lines use the configured provider or the mock. The simulator changes only its own state. It never touches your game's data.
+Every edit is a command on the open dialog's undo history. Moving nodes, connecting ports, editing parameters and edits made through MCP all land there.
 
-## Undo and redo
-
-Every edit is a command on the editor's undo stack, integrated with Godot's `EditorUndoRedoManager`. Moving nodes, connecting ports, editing parameters and AI edits made through MCP are all undoable.
+- **Ctrl+S** saves the open dialog. **Ctrl+Z** undoes, **Ctrl+Shift+Z** (or Ctrl+Y) redoes. While a text field has focus, undo and redo are left to the field.
+- The editor keeps several dialogs open at once. When you pick another dialog in the browser while the open one has unsaved changes, a dialog asks: **Save** (write, then switch), **Discard** (throw the changes away, then switch) or **Cancel** (stay). Unsaved changes of dialogs you opened earlier stay in memory.
+- Unsaved changes are marked with " *" after the dialog id in the title. Errors are shown in the status line instead of being thrown.
 
 ## Workflow
 
-1. Create a character and, optionally, a faction.
+1. Create a character and, optionally, a faction. Press the save button of the Character tab.
 2. Create a dialog bound to the character and add nodes. Start with the entry line and a choice.
-3. Add conditions and effects through the inspector.
+3. Add conditions and effects in the Node tab.
 4. Run the validator and fix issues.
 5. Play it in the preview with different standing and quest states.
-6. Export the localization CSV and send it out.
+6. Export the localization CSV (`dialog_export_localization`, see [mcp.md](mcp.md)) and send it out.
 7. Commit the JSON files. They are plain text and diff well.
 
 ## AI-assisted authoring
 
-With the editor bridge turned on, an AI client can edit the open graph through MCP. Edits show up in the graph at once, as undoable steps, and the client can focus a node or open another dialog. See [mcp.md](mcp.md). The bridge is off by default.
+With the editor bridge turned on, an AI client can edit the open dialog through MCP. Edits show up in the graph at once, as undoable steps, and the client can focus a node or open another dialog. The bridge starts when `DIALOGKIT_MCP_PORT` or the project setting `dialogkit/mcp_port` holds a port, and is off otherwise. See [mcp.md](mcp.md).

@@ -6,7 +6,7 @@ namespace DialogKit.GodotAdapters;
 
 /// <summary>
 /// <see cref="ILocalizer"/> backed by Godot's <see cref="TranslationServer"/> (or one of its translation domains).
-/// Looks the key up in the translation object for the requested locale, so it does not depend on the
+/// Looks the key up in the translations that match the requested locale, so it does not depend on the
 /// server's current locale. Missing or empty translations yield <see cref="LocalizedText.Fallback"/>.
 /// </summary>
 public sealed class GodotLocalizer : ILocalizer
@@ -30,11 +30,15 @@ public sealed class GodotLocalizer : ILocalizer
     private string Lookup(string key, string locale)
     {
         if (key.Length == 0) return "";
-        var translation = _domain == null
-            ? TranslationServer.GetTranslationObject(locale)
-            : TranslationServer.GetOrAddDomain(_domain).GetTranslationObject(locale);
-        var message = translation?.GetMessage(key).ToString() ?? "";
-        return message == key ? "" : message;
+        var found = _domain == null
+            ? TranslationServer.FindTranslations(locale, false)
+            : TranslationServer.GetOrAddDomain(_domain).FindTranslations(locale, false);
+        foreach (var translation in found)
+        {
+            var message = translation?.GetMessage(key).ToString() ?? "";
+            if (message.Length > 0 && message != key) return message;
+        }
+        return "";
     }
 
     private static string Substitute(string text, IReadOnlyDictionary<string, object?> args)
