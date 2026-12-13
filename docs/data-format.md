@@ -133,7 +133,7 @@ an unknown type is an error. All `next`, `to` and `default` values are node ids 
 
 ## Example
 
-`merchant.faction.json` and `crown.faction.json` (only the first is shown):
+`guild.faction.json`:
 
 ```json
 {
