@@ -1,10 +1,9 @@
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using DialogKit.Core;
+using DialogKit.Serialization;
 
 namespace DialogKit.Mcp;
-
-public enum ContentKind { Character, Faction, Dialog }
 
 /// <summary>
 /// Storage of authored JSON content, rooted in one folder. Ids are validated by implementations
