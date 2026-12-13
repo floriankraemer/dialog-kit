@@ -34,7 +34,7 @@ internal sealed partial class ConditionField : VBoxContainer
         AddChild(new Label { Text = label });
         _summary = new Label { Name = name + "_summary", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(100, 0) };
         AddChild(_summary);
-        _json = EditorUi.Multi(name + "_json", ToJson(value), OnJsonCommitted, 60);
+        _json = EditorUi.Multi(name + "_json", ToJson(value), OnJsonCommitted, 110);
         AddChild(_json);
         _error = EditorUi.ErrorLabel(name + "_error");
         AddChild(_error);

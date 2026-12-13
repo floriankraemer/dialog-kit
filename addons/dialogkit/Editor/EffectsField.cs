@@ -33,7 +33,7 @@ internal sealed partial class EffectsField : VBoxContainer
         AddChild(new Label { Text = label });
         _rows.Name = name + "_rows";
         AddChild(_rows);
-        _json = EditorUi.Multi(name + "_json", Json(value), OnJson, 60);
+        _json = EditorUi.Multi(name + "_json", Json(value), OnJson, 110);
         AddChild(_json);
         _error = EditorUi.ErrorLabel(name + "_error");
         AddChild(_error);

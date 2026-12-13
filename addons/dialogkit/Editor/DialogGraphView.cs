@@ -35,6 +35,8 @@ public partial class DialogGraphView : GraphEdit
     private IHandlerRegistry? _registry;
     private string? _highlight;
     private bool _rebuilding;
+    private int _fitToken;
+    private readonly Dictionary<string, Vector2> _arranged = new();
     private Vector2 _menuGraphPosition;
 
     /// <summary>Raised when the user selects a node (or the view selects one through <see cref="SelectNode"/>); null when nothing is selected.</summary>
@@ -69,9 +71,12 @@ public partial class DialogGraphView : GraphEdit
     /// <summary>Binds the view to a document (null clears it) and draws it.</summary>
     public void Bind(GraphEditor? editor, IHandlerRegistry? registry)
     {
+        var changed = !ReferenceEquals(_editor, editor);
+        if (changed) _arranged.Clear();
         _editor = editor;
         _registry = registry;
         Rebuild();
+        if (changed && editor is not null && IsInsideTree()) FitToViewWhenReady();
     }
 
     /// <summary>Ids of the drawn nodes, in graph order.</summary>
@@ -140,6 +145,72 @@ public partial class DialogGraphView : GraphEdit
         if (GetGraphNode(nodeId) is not { } target) return;
         foreach (var other in GetChildren().OfType<GraphNode>()) other.Selected = other == target;
         if (_editor is not null) _editor.SelectedNodeId = nodeId;
+    }
+
+
+    /// <summary>
+    /// Zooms and scrolls so that all nodes are visible (never zooms in beyond 100%). Asks again on the next frames while the view
+    /// or its nodes have no size yet, so it can be called right after opening a dialog.
+    /// </summary>
+    public async void FitToViewWhenReady()
+    {
+        var token = ++_fitToken;
+        for (var i = 0; i < 10; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (token != _fitToken || !IsInsideTree()) return;
+            if (i >= 1 && FitToView()) return;
+        }
+    }
+
+    /// <summary>Column width and row height (graph units) that keep the drawn nodes apart, from their actual sizes.</summary>
+    public (float Column, float Row) Spacing()
+    {
+        var nodes = GetChildren().OfType<GraphNode>().ToList();
+        if (nodes.Count == 0 || nodes.Any(n => n.Size.X < 1)) return (300, 180);
+        return (Mathf.Max(300, nodes.Max(n => n.Size.X) + 60), Mathf.Max(180, nodes.Max(n => n.Size.Y) + 40));
+    }
+
+    /// <summary>
+    /// Nodes without a stored position are laid out in rows of five, each row as tall as its tallest node, so tall nodes
+    /// (a choice with many options) never overlap the row below. Only the view is changed, nothing is stored in the dialog.
+    /// </summary>
+    private void ArrangeUnplaced(List<GraphNode> nodes)
+    {
+        if (_editor is null) return;
+        var unplaced = nodes.Where(n => !_editor.Graph.Layout.ContainsKey(_idByName[n.Name])).ToList();
+        if (unplaced.Count == 0) return;
+        var column = Mathf.Max(300, unplaced.Max(n => n.Size.X) + 60);
+        float y = 0;
+        for (var start = 0; start < unplaced.Count; start += 5)
+        {
+            var row = unplaced.Skip(start).Take(5).ToList();
+            for (var i = 0; i < row.Count; i++)
+            {
+                row[i].PositionOffset = new Vector2(i * column, y);
+                _arranged[_idByName[row[i].Name]] = row[i].PositionOffset;
+            }
+            y += row.Max(n => n.Size.Y) + 40;
+        }
+    }
+
+    /// <summary>Zooms and scrolls so that all nodes are visible. Returns false when the view or the nodes have no size yet.</summary>
+    public bool FitToView(float padding = 24)
+    {
+        var nodes = GetChildren().OfType<GraphNode>().ToList();
+        if (nodes.Count == 0) return true;
+        if (Size.X < 10 || Size.Y < 10 || nodes.Any(n => n.Size.X < 1)) return false;
+        ArrangeUnplaced(nodes);
+        var pad = EditorUi.Px(padding);
+        var top = EditorUi.Px(44); // room for the GraphEdit's own zoom toolbar in the top left corner
+        var min = new Vector2(nodes.Min(n => n.PositionOffset.X), nodes.Min(n => n.PositionOffset.Y));
+        var max = new Vector2(nodes.Max(n => n.PositionOffset.X + n.Size.X), nodes.Max(n => n.PositionOffset.Y + n.Size.Y));
+        var bounds = max - min;
+        var zoom = Mathf.Clamp(Mathf.Min((Size.X - 2 * pad) / bounds.X, (Size.Y - pad - top) / bounds.Y), ZoomMin, 1f);
+        Zoom = zoom;
+        var spare = new Vector2(Size.X - bounds.X * zoom, Size.Y - top - bounds.Y * zoom);
+        ScrollOffset = min * zoom - new Vector2(Mathf.Max(pad, spare.X / 2), top + pad);
+        return true;
     }
 
     /// <summary>Scrolls so that the node is in the middle of the view.</summary>
@@ -279,15 +350,16 @@ public partial class DialogGraphView : GraphEdit
     {
         var gn = new GraphNode { Name = name, Title = (graph.EntryNodeId == node.Id ? "> " : "") + node.Id + "  [" + KindOf(node) + "]" };
         gn.SetMeta("kind", node.Kind);
+        gn.AddThemeColorOverride("title_color", Colors.White);
         gn.TooltipText = node.Comment;
-        gn.PositionOffset = graph.Layout.TryGetValue(node.Id, out var p) ? new Vector2(p.X, p.Y) : new Vector2(index % 5 * 300, index / 5 * 220);
-        var body = new Label { Text = NodeSummary.Describe(node), CustomMinimumSize = new Vector2(190, 0), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        gn.PositionOffset = graph.Layout.TryGetValue(node.Id, out var p) ? new Vector2(p.X, p.Y) : _arranged.TryGetValue(node.Id, out var a) ? a : new Vector2(index % 5 * 300, index / 5 * 220);
+        var body = new Label { Text = NodeSummary.Describe(node), CustomMinimumSize = new Vector2(EditorUi.Px(190), 0), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         gn.AddChild(body);
         gn.SetSlot(0, true, 0, Colors.White, false, 0, Colors.White);
         var outputs = GraphPorts.OutputsOf(node, graph.Id);
         for (var i = 0; i < outputs.Count; i++)
         {
-            gn.AddChild(new Label { Text = outputs[i].Label, HorizontalAlignment = HorizontalAlignment.Right, ClipText = true, CustomMinimumSize = new Vector2(190, 0) });
+            gn.AddChild(new Label { Text = outputs[i].Label, HorizontalAlignment = HorizontalAlignment.Right, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(EditorUi.Px(220), 0) });
             gn.SetSlot(i + 1, false, 0, Colors.White, true, 0, Colors.White);
         }
         Style(gn, node.Kind, node.Id == _highlight);
@@ -308,7 +380,7 @@ public partial class DialogGraphView : GraphEdit
         }
         foreach (var slot in new[] { "panel", "panel_selected" })
         {
-            var box = new StyleBoxFlat { BgColor = new Color(0.14f, 0.14f, 0.16f) };
+            var box = new StyleBoxFlat { BgColor = EditorUi.ThemeColor("dark_color_2", new Color(0.14f, 0.14f, 0.16f)) with { A = 1f } };
             box.SetContentMarginAll(4);
             if (highlighted)
             {

@@ -26,7 +26,19 @@ The project root is itself a working integration. Open it in Godot 4.8 with C# s
 Godot_v4.8 --path .
 ```
 
-The main scene is `demo/demo.tscn` (`demo/DemoMain.cs`, `demo/scripts/`). Pick a character, talk, and watch standing, the quest and the event log change on the right. The language button switches between English and German. The editor tab "Dialog" reads `res://dialog` by default. To edit the demo content, enter `res://demo/content` in the content browser of the tab (it stores the folder in the project setting `dialogkit/content_root`).
+The main scene is `demo/demo.tscn` (`demo/DemoMain.cs`, `demo/scripts/`). Pick a character, talk, and watch standing, the quest and the event log change on the right. The language button switches between English and German. In this repository the project setting `dialogkit/content_root` points at `res://demo/content`, so the editor tab "Dialog" shows the demo content. In your own project the default is `res://dialog`; change it in the content browser of the tab.
+
+![The demo scene: Mara greets the player, with standing, quest state and event log on the right.](docs/images/demo-line.png)
+
+![Mara offers choices; one is disabled until the player has standing with the guild.](docs/images/demo-choice.png)
+
+## Editor
+
+The plugin adds a "Dialog" tab next to 2D, 3D and Script: content browser, graph view and an inspector with node, graph, character, validate and preview tabs. More in [docs/editor.md](docs/editor.md).
+
+![The Dialog tab with the demo dialog mara_main open and its first node selected.](docs/images/editor-graph.png)
+
+![The Preview tab plays the open dialog with a typed player context; the current node is highlighted in the graph.](docs/images/editor-preview.png)
 
 ## Tests
 

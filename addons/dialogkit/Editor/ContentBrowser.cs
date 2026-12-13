@@ -18,7 +18,7 @@ public partial class ContentBrowser : VBoxContainer
     public ContentBrowser()
     {
         Name = "Content";
-        CustomMinimumSize = new Vector2(190, 0);
+        CustomMinimumSize = new Vector2(EditorUi.Px(340), 0);
         var rootRow = new HBoxContainer();
         rootRow.AddChild(_root);
         rootRow.AddChild(EditorUi.Btn("set_root", "Set", () => RootChanged?.Invoke(_root.Text.Trim())));

@@ -376,7 +376,12 @@ public partial class DialogEditorPanel : Control
         toolbar.AddChild(_saveButton);
         toolbar.AddChild(_undoButton);
         toolbar.AddChild(_redoButton);
-        toolbar.AddChild(EditorUi.Btn("auto_layout", "Auto layout", () => Guard(() => CurrentEditor?.AutoLayout())));
+        toolbar.AddChild(EditorUi.Btn("auto_layout", "Auto layout", () => Guard(() =>
+        {
+            var (column, row) = _view.Spacing();
+            CurrentEditor?.AutoLayout(column, row);
+            _view.FitToViewWhenReady();
+        })));
         toolbar.AddChild(EditorUi.Btn("validate", "Validate", () =>
         {
             Guard(() => ValidateNow());
@@ -397,7 +402,7 @@ public partial class DialogEditorPanel : Control
         var inner = new HSplitContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _view = new DialogGraphView();
         inner.AddChild(_view);
-        _tabs = new TabContainer { Name = "Inspector", CustomMinimumSize = new Vector2(380, 0) };
+        _tabs = new TabContainer { Name = "Inspector", CustomMinimumSize = new Vector2(EditorUi.Px(500), 0) };
         _inspector = new NodeInspector();
         _graphSettings = new GraphSettingsView();
         _contentEditor = new ContentEditorView();

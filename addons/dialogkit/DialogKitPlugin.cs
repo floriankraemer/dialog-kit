@@ -87,6 +87,7 @@ public partial class DialogKitPlugin : EditorPlugin
         _dock.AddChild(_panel);
         AddDock(_dock);
         StartBridge(ResolveBridgePort());
+        EditorScreenshotHook.StartIfRequested(this, _panel, _dock);
     }
 
     /// <inheritdoc />
