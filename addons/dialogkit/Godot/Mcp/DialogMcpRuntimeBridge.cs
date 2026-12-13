@@ -40,7 +40,9 @@ public partial class DialogMcpRuntimeBridge : Node
     /// <param name="engine">The game's dialog engine; its registry is used for validation and simulation.</param>
     /// <param name="workspace">Authored content for the content tools, or null for none (an empty in-memory workspace).</param>
     /// <param name="ai">Provider for AI tools, or null.</param>
-    public void Initialize(IDialogEngine engine, IDialogWorkspace? workspace = null, IDialogAiProvider? ai = null)
+    /// <param name="contributors">Extensions that also implement <see cref="IDialogMcpToolContributor"/>; their tools are added to the bridge. Null for none.</param>
+    public void Initialize(IDialogEngine engine, IDialogWorkspace? workspace = null, IDialogAiProvider? ai = null,
+        IEnumerable<IDialogMcpToolContributor>? contributors = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         Shutdown();
@@ -50,7 +52,7 @@ public partial class DialogMcpRuntimeBridge : Node
 
         _host = new DialogToolHost(
             new DialogToolContext { Workspace = workspace ?? new InMemoryWorkspace(), Registry = engine.Services.Registry, Ai = ai },
-            contributors: new IDialogMcpToolContributor[] { new DialogRuntimeTools(Runners) });
+            contributors: new IDialogMcpToolContributor[] { new DialogRuntimeTools(Runners) }.Concat(contributors ?? Array.Empty<IDialogMcpToolContributor>()));
         _dispatcher = new BridgeDispatcher(_host);
         var server = new LineBridgeServer(line => _dispatcher.HandleLine(line));
         if (!server.Start(port))

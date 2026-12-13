@@ -141,11 +141,11 @@ Supported methods: `initialize` (echoes the client's protocol version when suppo
 
 ### Local mode
 
-Without `DIALOGKIT_MCP_PORT`, the server reads and writes the JSON files under `DIALOGKIT_CONTENT_DIR` (required in this mode; the server exits with a message on stderr when it is missing). The Godot editor does not need to run. Editor tools return an error. If the editor is open on the same folder, it sees file changes after a reload.
+Without `DIALOGKIT_MCP_PORT`, the server reads and writes the JSON files under `DIALOGKIT_CONTENT_DIR` (required in this mode; the server exits with a message on stderr when it is missing). Custom conditions, effects, nodes and tools come from the assemblies in `DIALOGKIT_EXTENSIONS`; load errors are written to stderr. The Godot editor does not need to run. Editor tools return an error. If the editor is open on the same folder, it sees file changes after a reload.
 
 ### Editor mode
 
-With `DIALOGKIT_MCP_PORT` set, the server forwards each call to the editor bridge on `127.0.0.1:<port>`. The editor applies it through `IDialogEditorSurface`, so changes show up in the graph and can be undone. The tool list comes from the bridge, so tools added by editor-side extensions appear. If the editor is not running, `tools/list` still shows the built-in tools and each call returns the error `DialogKit editor bridge not reachable on 127.0.0.1:<port> — start Godot with DIALOGKIT_MCP_PORT set`. The server connects again on every call, so you can start the editor later.
+With `DIALOGKIT_MCP_PORT` set, the server forwards each call to the editor bridge on `127.0.0.1:<port>`. The editor applies it through `IDialogEditorSurface`, so changes show up in the graph and can be undone. The tool list comes from the bridge, so tools added by editor-side extensions (project setting `dialogkit/extensions`) appear. `DIALOGKIT_EXTENSIONS` is ignored in this mode: the editor's registry is authoritative. If the editor is not running, `tools/list` still shows the built-in tools and each call returns the error `DialogKit editor bridge not reachable on 127.0.0.1:<port> — start Godot with DIALOGKIT_MCP_PORT set`. The server connects again on every call, so you can start the editor later.
 
 ### Bridge protocol
 
@@ -186,6 +186,7 @@ Environment variables:
 | --- | --- |
 | `DIALOGKIT_CONTENT_DIR` | Content root for local mode. Writes never leave this folder |
 | `DIALOGKIT_MCP_PORT` | Port of a bridge. For the stdio server: forward calls to it. For Godot (editor plugin, runtime bridge): listen on it. Unset or 0: off |
+| `DIALOGKIT_EXTENSIONS` | Local mode only: paths of extension assemblies (`.dll`) separated by `;` or the platform path separator. Loaded at startup, they add handlers and MCP tools. Loading runs code, so list only trusted files. Ignored in editor mode, where the project setting `dialogkit/extensions` decides. See [extending.md](extending.md) |
 | `DIALOGKIT_AI_PROVIDER` | `anthropic`, `ollama` or `mock`. See [ai.md](ai.md) |
 | `ANTHROPIC_API_KEY` | Key for `AnthropicProvider`. Set it in your shell, not in `.mcp.json`, if the file is committed |
 
@@ -217,7 +218,7 @@ To use it from Claude Code, add `"DIALOGKIT_MCP_PORT": "<port>"` to the `env` of
 `DialogMcpRuntimeBridge` (a node, `[GlobalClass]`) lets a client inspect and drive a running game. Add it to a scene and call `Initialize`:
 
 ```csharp
-bridge.Initialize(engine, workspace, aiProvider); // workspace and provider are optional
+bridge.Initialize(engine, workspace, aiProvider, contributors); // workspace, provider and contributors are optional
 ```
 
 It is active only in debug builds (`OS.IsDebugBuild()`) and only when a port resolves: the exported `Port` property, or when that is 0, `DIALOGKIT_MCP_PORT`. Release builds never listen. Without a workspace the content tools see an empty workspace. Editor tools answer `No editor attached`.

@@ -23,6 +23,32 @@ public sealed class DialogExtensionRegistry : IDialogExtensionRegistry, IHandler
         return registry;
     }
 
+    /// <summary>Creates a registry with the built-ins plus <paramref name="extensions"/>. An extension that fails to register throws.</summary>
+    public static DialogExtensionRegistry CreateWith(IEnumerable<IDialogExtension> extensions)
+    {
+        var registry = CreateWithBuiltins();
+        foreach (var extension in extensions) registry.Use(extension);
+        return registry;
+    }
+
+    /// <summary>
+    /// Creates a registry with the built-ins plus <paramref name="extensions"/>. An extension whose id or handler types clash
+    /// with one already registered is reported in <paramref name="errors"/> and the rest still load, so a bad configuration
+    /// cannot take the editor down. Handlers a failing extension added before the clash stay registered.
+    /// </summary>
+    public static DialogExtensionRegistry CreateWith(IEnumerable<IDialogExtension> extensions, out IReadOnlyList<string> errors)
+    {
+        var registry = CreateWithBuiltins();
+        var list = new List<string>();
+        foreach (var extension in extensions)
+        {
+            try { registry.Use(extension); }
+            catch (DialogException e) { list.Add($"Extension '{extension.Id}' was skipped: {e.Message}"); }
+        }
+        errors = list;
+        return registry;
+    }
+
     /// <summary>Registers an extension. Each extension id may be used once.</summary>
     public DialogExtensionRegistry Use(IDialogExtension extension)
     {

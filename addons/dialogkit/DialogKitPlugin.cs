@@ -1,4 +1,7 @@
 #if TOOLS
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using DialogKit.Ai;
 using DialogKit.Core;
 using DialogKit.GodotAdapters;
@@ -9,7 +12,8 @@ namespace DialogKit.Editor;
 
 /// <summary>
 /// Editor entry point. Adds the "Dialog" main screen dock (see <see cref="DialogEditorPanel"/>), the project setting
-/// <c>dialogkit/content_root</c> (default <c>res://dialog</c>) that tells it where the content files live, and, when a
+/// <c>dialogkit/content_root</c> (default <c>res://dialog</c>) that tells it where the content files live, the project setting
+/// <c>dialogkit/extensions</c> (type names of the game's <c>IDialogExtension</c> classes, default none) and, when a
 /// port is configured, the editor MCP bridge.
 /// </summary>
 /// <remarks>
@@ -28,12 +32,18 @@ public partial class DialogKitPlugin : EditorPlugin
     /// <summary>Project setting holding the editor bridge port (0 = off).</summary>
     public const string McpPortSetting = "dialogkit/mcp_port";
 
+    /// <summary>Project setting (PackedStringArray) naming the game's <c>IDialogExtension</c> types the editor should load.</summary>
+    public const string ExtensionsSetting = EditorExtensions.Setting;
+
     private DialogEditorPanel? _panel;
     private EditorDock? _dock;
     private LineBridgeServer? _bridge;
     private DialogToolHost? _host;
     private BridgeDispatcher? _dispatcher;
     private IHandlerRegistry? _registry;
+    private EditorExtensions? _extensions;
+    private string[] _extensionNames = Array.Empty<string>();
+    private readonly HashSet<string> _warned = new();
     private GodotWorkspace? _workspace;
 
     /// <summary>The live editor panel while the plugin is enabled.</summary>
@@ -47,6 +57,7 @@ public partial class DialogKitPlugin : EditorPlugin
     {
         Register(ContentRootSetting, DefaultContentRoot, Variant.Type.String, PropertyHint.Dir, "");
         Register(McpPortSetting, 0, Variant.Type.Int, PropertyHint.Range, "0,65535,1");
+        Register(ExtensionsSetting, Array.Empty<string>(), Variant.Type.PackedStringArray, PropertyHint.None, "");
     }
 
     /// <summary>The bridge port: the environment variable if valid, else the project setting, else 0 (off).</summary>
@@ -64,6 +75,7 @@ public partial class DialogKitPlugin : EditorPlugin
         RegisterSettings();
         _panel = new DialogEditorPanel();
         _panel.ContentRootChanged += OnContentRootChanged;
+        ProjectSettings.SettingsChanged += OnSettingsChanged;
         Connect(_panel);
         _dock = new EditorDock
         {
@@ -80,6 +92,7 @@ public partial class DialogKitPlugin : EditorPlugin
     /// <inheritdoc />
     public override void _ExitTree()
     {
+        ProjectSettings.SettingsChanged -= OnSettingsChanged;
         StopBridge();
         if (_dock is not null)
         {
@@ -116,9 +129,11 @@ public partial class DialogKitPlugin : EditorPlugin
     private void Connect(DialogEditorPanel panel)
     {
         var workspace = new GodotWorkspace(ContentRoot());
-        var registry = DialogExtensionRegistry.CreateWithBuiltins();
+        var extensions = LoadExtensions();
+        var registry = extensions.Registry;
         panel.Initialize(workspace, registry);
         _registry = registry;
+        _extensions = extensions;
         _workspace = workspace;
     }
 
@@ -145,7 +160,7 @@ public partial class DialogKitPlugin : EditorPlugin
     {
         if (_panel is null || _workspace is null || _registry is null) return;
         _host?.Dispose();
-        _host = EditorBridgeHost.Create(_panel, _workspace, _registry, AiProviderFactory.FromEnvironment());
+        _host = EditorBridgeHost.Create(_panel, _workspace, _registry, AiProviderFactory.FromEnvironment(), _extensions?.Contributors);
         _dispatcher = new BridgeDispatcher(_host);
     }
 
@@ -156,6 +171,22 @@ public partial class DialogKitPlugin : EditorPlugin
         _host?.Dispose();
         _host = null;
         _dispatcher = null;
+    }
+
+    private EditorExtensions LoadExtensions()
+    {
+        _extensionNames = EditorExtensions.ReadSetting();
+        var extensions = EditorExtensions.Build(_extensionNames);
+        foreach (var error in extensions.Errors)
+            if (_warned.Add(error)) GD.PushWarning($"DialogKit extension: {error}");
+        return extensions;
+    }
+
+    private void OnSettingsChanged()
+    {
+        if (_panel is null || EditorExtensions.ReadSetting().SequenceEqual(_extensionNames)) return;
+        Connect(_panel);
+        if (_bridge is not null) RebuildHost();
     }
 
     private void OnContentRootChanged(string root)

@@ -1,6 +1,6 @@
 # Extending DialogKit
 
-You add behavior by writing handlers and grouping them in an `IDialogExtension`. The engine, the validator and the MCP tools read them from the registry you build. You do not change DialogKit itself. The editor plugin does not load extensions yet; see below.
+You add behavior by writing handlers and grouping them in an `IDialogExtension`. The engine, the validator and the MCP tools read them from the registry you build. You do not change DialogKit itself. Hosts load extensions as described in "Registering extensions".
 
 All examples use a fictional village game with a merchant, a guard captain and a thieves' guild faction. `IInventory` is a game interface the example extension receives in its constructor. It is not part of DialogKit.
 
@@ -156,7 +156,7 @@ Use the same registry wherever you validate content, so your handler types are k
 var issues = new DialogValidator().ValidateAll(load.Database, registry);
 ```
 
-The Godot editor plugin does not load extensions yet. `DialogKitPlugin` creates its registry with `DialogExtensionRegistry.CreateWithBuiltins()` and nothing else, and the stdio MCP server (`LocalBackend`) does the same. In the editor, content that uses a custom condition, effect or node type is reported as `unknown_condition`, `unknown_effect` or `unknown_node_handler`, and the inspector has no schema for it. The runtime is not affected: the game's own registry knows the types. Validate your content in a test or in the game with your own registry, as shown above. The runtime bridge `DialogMcpRuntimeBridge` takes the registry of the engine you give it, so it does know your handlers.
+Content that uses a custom type is reported as `unknown_condition`, `unknown_effect` or `unknown_node_handler` by every host that does not know the extension. See "Registering extensions" below for how to make each host load it.
 
 An extension can also contribute MCP tools by implementing `IDialogMcpToolContributor` next to `IDialogExtension`:
 
@@ -168,9 +168,27 @@ public sealed class VillageExtension : IDialogExtension, IDialogMcpToolContribut
 }
 ```
 
-Nothing discovers contributors automatically. You pass them to a `DialogToolHost` you create yourself: `new DialogToolHost(context, extraTools, contributors)`. The host throws a `DialogException` when two tools have the same name. The editor plugin and the stdio server build their own hosts without contributors, so such tools are only reachable through a host you run in your game or tools. See [mcp.md](mcp.md).
+Contributors are not discovered by scanning. In your own code you pass them to `new DialogToolHost(context, extraTools, contributors)`. The host throws a `DialogException` when two tools have the same name. The editor plugin (project setting `dialogkit/extensions`), the stdio server (`DIALOGKIT_EXTENSIONS`) and the runtime bridge (`contributors` argument) pass the contributors among their configured extensions. See [mcp.md](mcp.md).
 
 `IDialogMcpTool` needs `Name` (prefix `dialog_`), `Description`, `InputSchema` (a JSON Schema object as `JsonObject`), `ReadOnly` and `Invoke(JsonObject arguments, DialogToolContext context)`. Throw `DialogException` for user errors.
+
+## Registering extensions
+
+The same extension class works everywhere; what differs is how each host learns about it.
+
+**Game runtime.** Pass it to your own registry: `DialogExtensionRegistry.CreateWithBuiltins().Use(new VillageExtension(inventory))`, or `DialogExtensionRegistry.CreateWith(extensions)`. The overload `CreateWith(extensions, out var errors)` reports a clashing extension (same id, or a handler type that is already registered) in `errors` instead of throwing.
+
+**Godot editor.** The editor cannot construct your extension with game services, so it creates it by name. Your extension needs a public, non-abstract class with a public parameterless constructor (it may take no game services; build a lightweight one for the editor if needed). List the full type names, one per entry, in the project setting `dialogkit/extensions` (a `PackedStringArray`, default empty), for example `Village.DialogExtras.VillageExtension`. The plugin looks the names up in the game's own assembly (the one that contains the plugin) and then in all loaded assemblies. It builds one registry that the editor forms, the validator, the preview and the editor MCP bridge share. Extensions that also implement `IDialogMcpToolContributor` add their tools to the editor bridge. A bad entry (unknown type, abstract class, no parameterless constructor, duplicate handler) is logged once as a warning and skipped. Changing the setting rebuilds the registry. The type must be compiled into the game assembly first (build the project).
+
+**Stdio MCP server, local mode.** Set `DIALOGKIT_EXTENSIONS` to a list of assembly (`.dll`) paths separated by `;` (or the platform path separator). At startup the server loads each assembly and creates every public class in it that implements `IDialogExtension` and has a public parameterless constructor. Contributed MCP tools appear in `tools/list`. Problems go to stderr. Example `env` entry: `"DIALOGKIT_EXTENSIONS": "C:/game/.godot/mono/temp/bin/Debug/Village.dll"`.
+
+> **Security.** Loading an assembly runs its code with your rights. The server only loads paths you put in `DIALOGKIT_EXTENSIONS` in its own configuration. It never loads a path from a tool argument, a content file or the editor bridge. Only list assemblies you trust.
+
+**Stdio MCP server, editor mode** (`DIALOGKIT_MCP_PORT` set). `DIALOGKIT_EXTENSIONS` is ignored. The editor's registry and tool list are authoritative and `tools/list` comes from the bridge, so configure the project setting instead.
+
+**Runtime bridge.** `DialogMcpRuntimeBridge.Initialize(engine, workspace, ai, contributors)` takes an optional list of `IDialogMcpToolContributor` so your game can expose its own tools next to the runtime tools. Validation and simulation use the registry of the engine you pass.
+
+Under the hood, `ExtensionLoader.FromTypeNames(names, assemblies)` and `ExtensionLoader.FromAssemblyFiles(paths)` (pure C#, `DialogKit.Core`) do the work and return an `ExtensionLoadResult` with the extensions and one error message per bad entry. You can use them in your own tools.
 
 ## How ParamSchema drives forms and schemas
 

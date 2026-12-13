@@ -4,7 +4,7 @@ This page describes the Dialog editor of the Godot plugin as it is built. The pl
 
 ## Main screen
 
-Enabling the plugin adds a "Dialog" dock to the editor's main screen, next to 2D, 3D and Script. The plugin uses `EditorDock` with `DefaultSlot = MainScreen` (`EditorPlugin.AddDock`) and removes it again when the plugin is disabled. The content lives under the project setting `dialogkit/content_root` (default `res://dialog`).
+Enabling the plugin adds a "Dialog" dock to the editor's main screen, next to 2D, 3D and Script. The plugin uses `EditorDock` with `DefaultSlot = MainScreen` (`EditorPlugin.AddDock`) and removes it again when the plugin is disabled. The content lives under the project setting `dialogkit/content_root` (default `res://dialog`). Project settings: `dialogkit/content_root`, `dialogkit/mcp_port` (editor bridge, 0 = off) and `dialogkit/extensions` (a list of type names of your `IDialogExtension` classes; the editor, validator, preview and bridge then know your custom conditions, effects, nodes and MCP tools; see [extending.md](extending.md)).
 
 The panel has a toolbar, three columns and a status line.
 

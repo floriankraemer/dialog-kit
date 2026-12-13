@@ -1,4 +1,5 @@
 #if TOOLS
+using System.Collections.Generic;
 using DialogKit.Core;
 using DialogKit.Mcp;
 
@@ -13,13 +14,15 @@ public static class EditorBridgeHost
     /// initialized with so tools and panel see the same content.
     /// </summary>
     /// <param name="ai">Provider for AI tools, or null for none.</param>
-    public static DialogToolHost Create(DialogEditorPanel panel, IDialogWorkspace workspace, IHandlerRegistry registry, IDialogAiProvider? ai) =>
+    /// <param name="contributors">Extensions that also expose MCP tools, or null for none.</param>
+    public static DialogToolHost Create(DialogEditorPanel panel, IDialogWorkspace workspace, IHandlerRegistry registry, IDialogAiProvider? ai,
+        IEnumerable<IDialogMcpToolContributor>? contributors = null) =>
         new(new DialogToolContext
         {
             Workspace = workspace,
             Registry = registry,
             Editor = new DialogEditorSurface(panel),
             Ai = ai,
-        });
+        }, contributors: contributors);
 }
 #endif
