@@ -61,17 +61,21 @@ internal sealed class SimulationTools
 
     private JsonObject SetContext(ToolArgs a)
     {
-        if (a.OptBool("reset") == true) _session.Reset();
-        var sim = _session.Simulator;
-
-        foreach (var (id, value) in Entries(a, "standing")) _session.SetStanding(id, Number(value, "standing", id));
-        foreach (var (id, value) in Entries(a, "factions")) _session.SetFactionStanding(id, Number(value, "factions", id));
-        foreach (var (id, value) in Entries(a, "quests")) _session.SetQuest(id, ParseQuestState(value, id));
+        // Parse and validate everything first; the session is only touched (reset, then apply) once all of it is valid.
+        var apply = new List<Action>();
+        foreach (var (id, value) in Entries(a, "standing")) { var n = Number(value, "standing", id); var i = id; apply.Add(() => _session.SetStanding(i, n)); }
+        foreach (var (id, value) in Entries(a, "factions")) { var n = Number(value, "factions", id); var i = id; apply.Add(() => _session.SetFactionStanding(i, n)); }
+        foreach (var (id, value) in Entries(a, "quests")) { var s = ParseQuestState(value, id); var i = id; apply.Add(() => _session.SetQuest(i, s)); }
         foreach (var (quest, value) in Entries(a, "objectives"))
         {
             if (value is not JsonObject objectives) throw new DialogException($"objectives.{quest} must be an object of objective ids to true/false.");
             foreach (var (objective, done) in objectives)
-                sim.SetObjective(quest, objective, done is JsonValue v && v.TryGetValue<bool>(out var b) ? b : throw new DialogException($"objectives.{quest}.{objective} must be true or false."));
+            {
+                var flag = done is JsonValue v && v.TryGetValue<bool>(out var b) ? b : throw new DialogException($"objectives.{quest}.{objective} must be true or false.");
+                var q = quest;
+                var o = objective;
+                apply.Add(() => _session.Simulator.SetObjective(q, o, flag));
+            }
         }
         if (a.Raw("variables") is { } variables)
         {
@@ -82,10 +86,16 @@ internal sealed class SimulationTools
                 if (!Enum.TryParse<VariableScope>(scopeText, true, out var scope)) throw new DialogException($"Unknown variable scope '{scopeText}'. Use global, player, character or dialog.");
                 var name = item["name"]?.GetValue<string>();
                 if (string.IsNullOrWhiteSpace(name)) throw new DialogException("A variable needs a 'name'.");
-                sim.SetVariable(scope, name, JsonValues.FromNode(item["value"]));
+                var value = JsonValues.FromNode(item["value"]);
+                apply.Add(() => _session.Simulator.SetVariable(scope, name, value));
             }
         }
-        if (a.OptStr("locale") is { Length: > 0 } locale) _session.Locale = locale;
+        var newLocale = a.OptStr("locale") is { Length: > 0 } locale ? locale : null;
+        var reset = a.OptBool("reset") == true;
+
+        if (reset) _session.Reset();
+        foreach (var step in apply) step();
+        if (newLocale is not null) _session.Locale = newLocale;
 
         return new JsonObject { ["locale"] = _session.Locale, ["context"] = ContextJson() };
     }
