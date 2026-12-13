@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>DialogKit.McpServer</RootNamespace>
+    <AssemblyName>DialogKit.Mcp</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The pure (Godot-free) layers of the addon, same as the test project. -->
+    <Compile Include="../../addons/dialogkit/Core/**/*.cs" Link="Addon/Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Serialization/**/*.cs" Link="Addon/Serialization/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Localization/**/*.cs" Link="Addon/Localization/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Ai/**/*.cs" Link="Addon/Ai/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Authoring/**/*.cs" Link="Addon/Authoring/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Mcp/**/*.cs" Link="Addon/Mcp/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

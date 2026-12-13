@@ -1,66 +1,165 @@
 # MCP tools
 
-DialogKit exposes its authoring and play-test functions as MCP tools, so an AI client such as Claude Code can create characters, edit graphs, validate content and run simulated conversations.
+DialogKit exposes its authoring and play-test functions as MCP tools, so an AI client such as Claude Code can create characters, edit graphs, validate content, run simulated conversations and prepare translations.
 
-The tool catalog is in `addons/dialogkit/Mcp/`. It is the single source of truth. This page and the tests follow it. Every tool name starts with `dialog_`.
+The tool catalog is in `addons/dialogkit/Mcp/` (`DialogToolCatalog`). It is the single source of truth. This page and the tests follow it. Every tool name starts with `dialog_`. Every tool returns JSON; failures come back as MCP error results with a one-line message and no stack trace.
 
 ## Tools
 
-| Group | Tool | Read-only | Purpose |
+Argument names are exact. Arguments marked with `*` are required. Ids follow the rules of `ContentIds`: 1 to 64 characters of `a-z`, `0-9`, `-`, `_`, `.`, not starting with `.`.
+
+### Content
+
+| Tool | Read-only | Arguments | Result |
 | --- | --- | --- | --- |
-| Content | `dialog_list_content` | yes | List characters, factions and dialogs |
-| | `dialog_get_character`, `dialog_upsert_character` | get: yes | Read or write a character |
-| | `dialog_get_faction`, `dialog_upsert_faction` | get: yes | Read or write a faction |
-| | `dialog_get_dialog`, `dialog_upsert_dialog` | get: yes | Read or write a whole dialog graph |
-| | `dialog_delete_content` | no | Delete an item |
-| Graph editing | `dialog_add_node`, `dialog_update_node`, `dialog_remove_node` | no | Edit nodes of a dialog |
-| | `dialog_connect` | no | Set a node's successor |
-| | `dialog_add_option`, `dialog_update_option`, `dialog_remove_option` | no | Edit options of a choice node |
-| | `dialog_auto_layout` | no | Arrange node positions |
-| Introspection | `dialog_list_condition_types`, `dialog_list_effect_types`, `dialog_list_node_types` | yes | Handler ids, descriptions and parameter schemas, including extensions |
-| | `dialog_validate` | yes | Run the validator and return issues |
-| Simulation | `dialog_sim_set_context` | no | Set standing, quest states and variables for a simulation |
-| | `dialog_sim_start`, `dialog_sim_choose`, `dialog_sim_advance`, `dialog_sim_state` | no | Play a dialog step by step |
-| Localization | `dialog_export_localization` | yes | CSV in Godot translation format |
-| | `dialog_missing_translations` | yes | Keys without translation per locale |
-| AI | `dialog_build_persona_prompt` | yes | Show the prompt for a character |
-| | `dialog_ai_generate_line` | no | Generate a line. With `apply` it writes the line into the dialog |
-| Editor | `dialog_editor_status`, `dialog_editor_open`, `dialog_editor_focus_node`, `dialog_editor_undo`, `dialog_editor_redo` | status: yes | Work with an open editor. Need the editor bridge |
+| `dialog_list_content` | yes | `kind` (`character`, `faction`, `dialog`) | `characters`, `factions`, `dialogs` with id, name and a few fields; `problems` lists files that fail to load |
+| `dialog_get_character` | yes | `id`* | The stored character JSON |
+| `dialog_upsert_character` | no | `character`* (JSON object) | `id`, `created` |
+| `dialog_get_faction` | yes | `id`* | The stored faction JSON |
+| `dialog_upsert_faction` | no | `faction`* (JSON object) | `id`, `created` |
+| `dialog_get_dialog` | yes | `id`* | The stored dialog JSON |
+| `dialog_upsert_dialog` | no | `dialog`* (full dialog JSON object) | `id`, `created`, `issue_count`, `issues` |
+| `dialog_delete_content` | no | `kind`*, `id`* | `deleted`, `kind`, `id` |
 
-Extensions can add tools by implementing `IDialogMcpToolContributor`. Each tool is an `IDialogMcpTool` with `Name`, `Description`, `InputSchema`, `ReadOnly` and `Invoke`. A tool throws `DialogException` for user errors, and the host turns that into an MCP error result.
+Upserts parse the JSON first and write nothing when it is invalid. The file is written in the canonical format of `DialogJsonSerializer`. The JSON format is in [data-format.md](data-format.md). An argument that holds a JSON object may also be passed as a string containing that object.
 
-The tools run against `DialogToolContext`: an `IDialogWorkspace` (content files), an `IHandlerRegistry`, an optional `IDialogEditorSurface` and an optional `IDialogAiProvider`. Tools that need the editor fail with a clear message when `Editor` is null.
+### Graph editing
 
-## Hosts
+All graph edits run through `GraphEditor`. If the graph is open in an attached editor, the operation is applied to that live editor (one undo step) and the editor saves it. Otherwise the dialog file is loaded, edited and written back. A failing edit changes nothing.
 
-| Host | Where | Use |
+Each result has `graph`, `via` (`editor` or `workspace`), `changed` (JSON of the touched nodes that still exist), `issue_count` and `error_count`, plus the extra fields noted below.
+
+| Tool | Arguments | Extra result fields |
 | --- | --- | --- |
-| Stdio server | `mcp-server/DialogKit.Mcp` | The process an AI client starts. Works offline on a content folder, or forwards to the editor |
-| Editor bridge | Godot editor plugin | Lets the stdio server drive the open editor. Newline-delimited JSON over loopback TCP. Off by default |
-| Runtime bridge | Optional node in a running game | Inspect or play-test inside the game. Off by default |
+| `dialog_add_node` | `graph`*, `type`* (`line`, `choice`, `branch`, `action`, `jump`, `ai_line`, `end`, `custom`), `id`, `handler` (for `custom`), `node` (JSON fragment with the fields), `position` (`{x, y}`) | `id` |
+| `dialog_update_node` | `graph`*, `node`* (JSON fragment with `id`) | |
+| `dialog_remove_node` | `graph`*, `id`* | `removed` |
+| `dialog_rename_node` | `graph`*, `id`*, `new_id`* | |
+| `dialog_connect` | `graph`*, `from`*, `port`*, `to` (node id or null to disconnect) | |
+| `dialog_add_option` | `graph`*, `choice`*, `option` (JSON; id generated when missing) | `option_id` |
+| `dialog_update_option` | `graph`*, `choice`*, `option`* (JSON fragment with `id`) | |
+| `dialog_remove_option` | `graph`*, `choice`*, `option_id`* | `removed` |
+| `dialog_set_entry` | `graph`*, `id`* | |
+| `dialog_auto_layout` | `graph`*, `column_width`, `row_height` | |
 
-All three call the same `DialogToolService`.
+`update_node` and `update_option` merge the fragment over the current JSON: given keys replace the old values, `null` removes a key, other keys stay. The type of a node cannot change. Ports are `next`, `option:<option id>`, `route:<index>`, `default` and `jump`; `dialog_describe_graph` shows what each node has.
+
+### Introspection
+
+| Tool | Read-only | Arguments | Result |
+| --- | --- | --- | --- |
+| `dialog_list_condition_types` | yes | none | `types`: `type`, `description`, `schema` (JSON Schema of `params`). Includes extensions |
+| `dialog_list_effect_types` | yes | none | Same for effects |
+| `dialog_list_node_types` | yes | none | `types`: built-in node kinds (`kind: builtin`) and custom node handlers (`kind: custom`, with `usage`) |
+| `dialog_validate` | yes | `graph` (omit to check everything) | `issue_count`, `error_count`, `warning_count`, `issues` (`severity`, `code`, `message`, `graph`, `node`, ...) |
+| `dialog_describe_graph` | yes | `graph`* | `id`, `character`, `entry`, `nodes` (`id`, `type`, `summary`, `ports`), `connections` (`from`, `port`, `to`), `issue_count` |
+
+Validation, description and simulation see unsaved edits of an open editor.
+
+### Simulation
+
+A host keeps one simulation (`PreviewSimulator`). The context you set stays until you reset it.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `dialog_sim_set_context` | `standing` (`{character: number}`), `factions` (`{faction: number}`), `quests` (`{quest: not_started\|active\|completed\|failed}`), `objectives` (`{quest: {objective: bool}}`), `variables` (list of `{scope, name, value}`; scope is `global`, `player`, `character` or `dialog`), `locale`, `reset` | `locale`, `context` (summary keys such as `standing.mara`, `quest.q1`, `var.global.flag`) |
+| `dialog_sim_start` | `graph`*, `node` | `step`, `finished` |
+| `dialog_sim_advance` | none | `step`, `finished` |
+| `dialog_sim_choose` | `option`* | `step`, `finished` |
+| `dialog_sim_state` | none | `started`, `finished`, `step`, `transcript`, `events`, `context`, `locale` |
+
+A step has `kind`: `line` (`node`, `speaker`, `text`, `ai_generated`), `choice` (`node`, `prompt`, `options` with `id`, `text`, `enabled`, `reason`) or `end` (`node`, `outcome`). `sim_start` loads the latest content on every call. AI lines use the configured provider and fall back to their authored text without one.
+
+### Localization
+
+| Tool | Read-only | Arguments | Result |
+| --- | --- | --- | --- |
+| `dialog_export_localization` | no | `path` (default `i18n/dialog.csv`), `source_locale` (default `en`), `locales` (list) | `path`, `locales`, `entry_count`, `added`, `obsolete`, `conflicts`, `graphs_updated`, `characters_updated`, `factions_updated` |
+| `dialog_missing_translations` | yes | `locales` (default: all CSV columns except the first), `path` | `missing` (keys per locale), `counts` |
+
+Export first gives every text without a key a key (`LocalizationKeyAssigner`) and writes the changed dialogs, characters and factions back (dialogs through the graph edit path). Then it merges all keyed texts into the CSV with `LocalizationExporter.Merge`: existing translations are kept, keys that are no longer used stay in the file and are listed as `obsolete`. The CSV is read and written through the workspace, so it must be a `.csv` path below the content root.
+
+### AI
+
+| Tool | Read-only | Arguments | Result |
+| --- | --- | --- | --- |
+| `dialog_build_persona_prompt` | yes | `character`*, `graph`, `locale` | `prompt` |
+| `dialog_ai_generate_line` | no | `character`*, `instruction`*, `graph`, `locale`, `apply_to` (`{graph, node}`) | `text`, `applied` (when `apply_to` is given) |
+
+The prompt uses the persona, the character's faction, and the standing and quest states from the simulation context. `graph` selects the dialog whose quests are mentioned (default: the character's default dialog). With `apply_to` the line is written into the text of a `line` node or the fallback of an `ai_line` node through the graph edit path. `dialog_ai_generate_line` fails with `No AI provider configured (set DIALOGKIT_AI_PROVIDER)` when no provider is set. The target node is checked before the provider is called.
+
+### Editor
+
+These need an attached editor and fail with `No editor attached` otherwise.
+
+| Tool | Read-only | Arguments | Result |
+| --- | --- | --- | --- |
+| `dialog_editor_status` | yes | none | Status object of the editor |
+| `dialog_editor_open` | no | `graph`* | `opened` |
+| `dialog_editor_focus_node` | no | `node`* | `focused` |
+| `dialog_editor_undo` | no | none | `undone` |
+| `dialog_editor_redo` | no | none | `redone` |
+
+### Extension tools
+
+An extension adds tools by implementing `IDialogMcpToolContributor`. Each tool is an `IDialogMcpTool` with `Name`, `Description`, `InputSchema`, `ReadOnly` and `Invoke`. Pass them to `DialogToolHost` (`extraTools` or `contributors`). A tool throws `DialogException` for user errors, and the host turns that into an error result. `DialogException`, `ArgumentException`, `InvalidOperationException`, `FormatException` and `JsonException` give their message; any other exception gives a short "failed unexpectedly" message.
+
+## Architecture
+
+The code is pure C# in `addons/dialogkit/Mcp/` (no Godot), so the stdio server, the tests and the editor bridges share it.
+
+| Part | Class | Role |
+| --- | --- | --- |
+| Workspaces | `FileSystemWorkspace`, `InMemoryWorkspace`, `WorkspaceContent.Load` | Content storage and loading into a `DialogDatabase` |
+| Tool host | `DialogToolHost`, `DialogToolCatalog`, `ToolResult` | `ListTools()` in MCP shape, `Call(name, args)` |
+| Bridge protocol | `BridgeDispatcher`, `BridgeClient`, `IBridgeClient` | Line protocol between the stdio server and an editor |
+| MCP server | `McpStdioServer`, `IMcpBackend`, `LocalBackend`, `BridgeBackend` | JSON-RPC over stdio |
 
 ```mermaid
 flowchart LR
     CL["AI client (Claude Code, other MCP clients)"] -->|"stdio, MCP"| SRV["mcp-server/DialogKit.Mcp"]
-    SRV -->|"DIALOGKIT_MCP_PORT not set"| WS["Workspace files in DIALOGKIT_CONTENT_DIR"]
-    SRV -->|"DIALOGKIT_MCP_PORT set: newline JSON, 127.0.0.1"| BR["Editor bridge in Godot plugin"]
-    WS --> TS["DialogToolService"]
-    BR --> TS
-    TS --> REGS["IHandlerRegistry"]
-    TS --> WSI["IDialogWorkspace"]
-    TS --> ED["IDialogEditorSurface (editor only)"]
-    RB["Runtime bridge node (optional)"] --> TS
+    SRV -->|"DIALOGKIT_MCP_PORT not set: LocalBackend"| WS["FileSystemWorkspace in DIALOGKIT_CONTENT_DIR"]
+    SRV -->|"DIALOGKIT_MCP_PORT set: BridgeBackend, newline JSON, 127.0.0.1"| BR["Editor bridge in Godot plugin"]
+    WS --> HOST["DialogToolHost"]
+    BR --> DISP["BridgeDispatcher"] --> HOST
+    HOST --> ED["IDialogEditorSurface (editor only)"]
 ```
 
-### Offline mode
+The tools run against `DialogToolContext`: an `IDialogWorkspace`, an `IHandlerRegistry`, an optional `IDialogEditorSurface` and an optional `IDialogAiProvider`.
 
-Without `DIALOGKIT_MCP_PORT`, the stdio server reads and writes JSON files under `DIALOGKIT_CONTENT_DIR`. The Godot editor does not need to run. Editor tools return an error. If the editor is open on the same folder, it will see file changes after a reload.
+## Running the server
+
+```
+dotnet run --project mcp-server/DialogKit.Mcp
+```
+
+The process speaks MCP (line-delimited JSON-RPC 2.0, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05) on stdin and stdout. Nothing else is written to stdout; messages for humans go to stderr.
+
+Supported methods: `initialize` (echoes the client's protocol version when supported, else the latest; capability `tools`; server name `dialogkit`), `notifications/initialized` (no reply), `ping`, `tools/list` and `tools/call`. A tool result has `content` (one text item with the JSON or the error message), `structuredContent` (the data, as an object) and `isError`. Unknown methods give error `-32601`, malformed JSON `-32700`.
+
+`mcp-server/smoke.ps1` runs the server against a copy of `demo/content` and plays one dialog. Run it with `pwsh mcp-server/smoke.ps1`.
+
+### Local mode
+
+Without `DIALOGKIT_MCP_PORT`, the server reads and writes the JSON files under `DIALOGKIT_CONTENT_DIR` (required in this mode; the server exits with a message on stderr when it is missing). The Godot editor does not need to run. Editor tools return an error. If the editor is open on the same folder, it sees file changes after a reload.
 
 ### Editor mode
 
-With `DIALOGKIT_MCP_PORT` set, the stdio server forwards each call to the editor bridge on `127.0.0.1:<port>`. The editor applies it through `IDialogEditorSurface`, so changes show up in the graph and can be undone. Turn the bridge on in the plugin settings and use the same port in the client configuration.
+With `DIALOGKIT_MCP_PORT` set, the server forwards each call to the editor bridge on `127.0.0.1:<port>`. The editor applies it through `IDialogEditorSurface`, so changes show up in the graph and can be undone. The tool list comes from the bridge, so tools added by editor-side extensions appear. If the editor is not running, `tools/list` still shows the built-in tools and each call returns the error `DialogKit editor bridge not reachable on 127.0.0.1:<port> — start Godot with DIALOGKIT_MCP_PORT set`. The server connects again on every call, so you can start the editor later.
+
+### Bridge protocol
+
+Newline-delimited JSON over TCP on `127.0.0.1`, one request and one response per line, at most 1 MiB per request line. `BridgeDispatcher.HandleLine` implements the host side; `BridgeClient` the client side (one connection per request, 90 second timeout).
+
+```json
+{"id": 1, "method": "dialog_validate", "params": {"graph": "mara_main"}}
+{"id": 1, "ok": true, "result": {"isError": false, "data": {"issue_count": 0}, "text": "{...}"}}
+{"id": 2, "method": "list_tools"}
+{"id": 2, "ok": true, "result": [{"name": "dialog_validate", "description": "...", "inputSchema": {}, "annotations": {"readOnlyHint": true}}]}
+{"id": 3, "ok": false, "error": "A request needs a string 'method'."}
+```
+
+`list_tools` returns the tool list. Every other method is a tool name. A tool that fails still answers `ok: true` with `isError: true` and the message in `text`. `ok: false` means the request itself was bad (not JSON, no method, too long).
 
 ## Configuration
 
@@ -85,7 +184,7 @@ Environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `DIALOGKIT_CONTENT_DIR` | Content root for offline mode. Writes never leave this folder |
+| `DIALOGKIT_CONTENT_DIR` | Content root for local mode. Writes never leave this folder |
 | `DIALOGKIT_MCP_PORT` | Port of the editor bridge. When set, calls are forwarded to the editor |
 | `DIALOGKIT_AI_PROVIDER` | `anthropic`, `ollama` or `mock`. See [ai.md](ai.md) |
 | `ANTHROPIC_API_KEY` | Key for `AnthropicProvider`. Set it in your shell, not in `.mcp.json`, if the file is committed |
@@ -94,9 +193,9 @@ To work with a live editor, add `"DIALOGKIT_MCP_PORT": "<port>"` to `env`.
 
 ## Security
 
-- Bridges listen on `127.0.0.1` only. They are off by default.
-- Writes are confined to the content root. `IDialogWorkspace` implementations validate ids (a-z, 0-9, `-`, `_`, `.`), so a tool cannot read or write outside the root through a crafted id.
+- Bridges listen on `127.0.0.1` only and are off by default. The server never opens a listening socket; `BridgeClient` only connects to `127.0.0.1`.
+- Writes are confined to the content root. Content ids must pass `ContentIds` (a-z, 0-9, `-`, `_`, `.`), so a tool cannot reach outside the root through a crafted id. Auxiliary files (the translation CSV) must be relative paths with `/` separators, made of valid id segments (no `..`, no drive letters, no empty segments), ending in `.csv` or `.json`. `FileSystemWorkspace` checks the resolved path again and writes through a temporary file that is moved into place.
 - API keys come only from environment variables. They are never logged, stored or returned by tools.
-- Tools marked read-only do not change content. A client can use that to ask for approval only on writes.
+- Tools marked read-only do not change content. A client can use that to ask for approval only on writes. `dialog_export_localization` writes files and is not marked read-only.
 - Loopback is not authentication. Any local process can connect to an enabled bridge. Turn it on only while you work.
-- `dialog_ai_generate_line` and any role-play tool can spend money on cloud providers. Use `mock` or `ollama` for experiments.
+- `dialog_ai_generate_line` can spend money on cloud providers. Use `mock` or `ollama` for experiments.
