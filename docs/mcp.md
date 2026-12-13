@@ -21,7 +21,7 @@ Argument names are exact. Arguments marked with `*` are required. Ids follow the
 | `dialog_upsert_dialog` | no | `dialog`* (full dialog JSON object) | `id`, `created`, `issue_count`, `issues` |
 | `dialog_delete_content` | no | `kind`*, `id`* | `deleted`, `kind`, `id` |
 
-Upserts parse the JSON first and write nothing when it is invalid. The file is written in the canonical format of `DialogJsonSerializer`. The JSON format is in [data-format.md](data-format.md). An argument that holds a JSON object may also be passed as a string containing that object.
+Upserts parse the JSON first and write nothing when it is invalid. A dialog with validation errors (severity `error`) is not written either: the call fails and the message lists the issues. Warnings and infos are written and returned in `issues`. If the dialog is open in the editor with unsaved changes, `dialog_upsert_dialog` and `dialog_delete_content` fail ("save or use graph edit tools"); a clean open editor is refreshed after the write. The file is written in the canonical format of `DialogJsonSerializer`. The JSON format is in [data-format.md](data-format.md). An argument that holds a JSON object may also be passed as a string containing that object.
 
 ### Graph editing
 

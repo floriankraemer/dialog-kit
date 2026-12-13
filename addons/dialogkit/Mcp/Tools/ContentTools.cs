@@ -28,7 +28,7 @@ internal static class ContentTools
         yield return Upserter("upsert_dialog", "dialog", "Full dialog JSON object: id, character, entry, nodes, variables, layout. See docs/data-format.md.", ContentKind.Graph);
 
         yield return DelegateTool.Define("delete_content",
-            "Deletes a character, faction or dialog file. It cannot be undone.",
+            "Deletes a character, faction or dialog file. It cannot be undone. Fails when the dialog is open in the editor with unsaved changes.",
             ToolSchema.Object(new[] { "kind", "id" },
                 ("kind", ToolSchema.String(KindDescription, "character", "faction", "dialog")),
                 ("id", ToolSchema.String("Id of the item."))),
@@ -36,6 +36,7 @@ internal static class ContentTools
             {
                 var kind = ContentAccess.ParseKind(a.Str("kind"));
                 var id = a.Str("id");
+                RejectDirtyEditor(ctx, kind, id);
                 if (!ctx.Workspace.Delete(kind, id)) throw new DialogException($"There is no {Label(kind)} '{id}'.");
                 return new JsonObject { ["deleted"] = true, ["kind"] = Label(kind), ["id"] = id };
             });
@@ -52,7 +53,7 @@ internal static class ContentTools
             });
 
     private static IDialogMcpTool Upserter(string name, string argument, string argumentDescription, ContentKind kind) =>
-        DelegateTool.Define(name, $"Creates or replaces a {Label(kind)} from JSON. The JSON is parsed and checked first; nothing is written when it is invalid.",
+        DelegateTool.Define(name, $"Creates or replaces a {Label(kind)} from JSON. The JSON is parsed and checked first; nothing is written when it cannot be parsed or a dialog has validation errors. Warnings are written and returned. Fails when the dialog is open in the editor with unsaved changes.",
             ToolSchema.Object(new[] { argument }, (argument, ToolSchema.FreeObject(argumentDescription))),
             false, (a, ctx) => Upsert(ctx, kind, a.Obj(argument)));
 
@@ -82,16 +83,33 @@ internal static class ContentTools
                 break;
         }
 
+        RejectDirtyEditor(ctx, kind, id);
+        IReadOnlyList<ValidationIssue> issues = Array.Empty<ValidationIssue>();
+        if (graph is not null)
+        {
+            issues = ContentAccess.ValidateGraph(ctx, graph);
+            var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
+            if (errors.Count > 0)
+                throw new DialogException($"Dialog '{id}' has {errors.Count} validation error(s); nothing was written. Issues: "
+                    + new JsonArray(issues.Select(i => (JsonNode?)ContentAccess.IssueJson(i)).ToArray()).ToJsonString());
+        }
+
         var created = ctx.Workspace.Read(kind, id) is null; // also validates the id before anything is written
         ctx.Workspace.Write(kind, id, canonical);
         var result = new JsonObject { ["id"] = id, ["created"] = created };
         if (graph is null) return result;
 
         ctx.Editor?.Refresh(id);
-        var issues = ContentAccess.ValidateGraph(ctx, graph);
         result["issue_count"] = issues.Count;
         result["issues"] = new JsonArray(issues.Select(i => (JsonNode?)ContentAccess.IssueJson(i)).ToArray());
         return result;
+    }
+
+    /// <summary>An open editor with unsaved changes would later overwrite what we write, so refuse.</summary>
+    private static void RejectDirtyEditor(DialogToolContext ctx, ContentKind kind, string id)
+    {
+        if (kind == ContentKind.Graph && ctx.Editor?.GetOpenEditor(id) is { IsDirty: true })
+            throw new DialogException($"Dialog '{id}' has unsaved changes in the editor; save or use graph edit tools.");
     }
 
     private static JsonObject List(string? kindArg, DialogToolContext ctx)
