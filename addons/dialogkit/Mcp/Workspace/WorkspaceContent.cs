@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DialogKit.Core;
 using DialogKit.Serialization;
 
 namespace DialogKit.Mcp;
@@ -20,8 +21,21 @@ public static class WorkspaceContent
         {
             foreach (var kind in new[] { ContentKind.Character, ContentKind.Faction, ContentKind.Graph })
                 foreach (var id in _workspace.List(kind))
-                    if (_workspace.Read(kind, id) is { } text)
-                        yield return new ContentFile(ContentFileNames.For(kind, id), text);
+                {
+                    string? text = null;
+                    string? error = null;
+                    try
+                    {
+                        text = _workspace.Read(kind, id);
+                    }
+                    catch (DialogException e)
+                    {
+                        error = e.Message;
+                    }
+                    var path = ContentFileNames.For(kind, id);
+                    if (error is not null) yield return new ContentFile(path, "", error);
+                    else if (text is not null) yield return new ContentFile(path, text);
+                }
         }
     }
 }

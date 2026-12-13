@@ -284,7 +284,7 @@ A session runs nodes until it reaches a Line, a Choice or an End. These produce 
 | End | Ends with an optional outcome id and events. |
 | Custom | Runs the `INodeHandler` registered for `CustomNode.Type`, which returns the next node id. |
 
-Lifecycle events: `dialog.started`, `node.entered`, `line.shown`, `option.chosen`, `dialog.ended`.
+Lifecycle events: `dialog.started`, `node.entered`, `line.shown`, `option.chosen`, `dialog.ended`, and `ai.fallback` (payload `node`, `reason`) when an AI line used its authored text after a failure or timeout. Exceptions thrown by event listeners never affect the session; they go to `DialogServices.OnListenerError` (default: `Trace.TraceError`).
 
 ### Player chooses an option
 
