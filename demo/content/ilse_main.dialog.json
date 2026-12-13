@@ -1,0 +1,233 @@
+{
+  "format": 1,
+  "id": "ilse_main",
+  "character": "captain_ilse",
+  "entry": "start",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "branch",
+      "routes": [
+        {
+          "if": {
+            "type": "standing",
+            "params": {
+              "target": "faction",
+              "id": "river_watch",
+              "op": "<=",
+              "value": -5
+            }
+          },
+          "to": "cold_greet"
+        }
+      ],
+      "default": "mark_met"
+    },
+    {
+      "id": "mark_met",
+      "type": "action",
+      "effects": [
+        {
+          "type": "set_var",
+          "params": {
+            "scope": "player",
+            "name": "met_ilse",
+            "value": true
+          }
+        }
+      ],
+      "next": "greet"
+    },
+    {
+      "id": "greet",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.greet",
+        "text": "State your business. The ford is open to honest folk."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "cold_greet",
+      "type": "action",
+      "effects": [
+        {
+          "type": "set_var",
+          "params": {
+            "scope": "player",
+            "name": "met_ilse",
+            "value": true
+          }
+        }
+      ],
+      "next": "cold_line"
+    },
+    {
+      "id": "cold_line",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.cold_line",
+        "text": "You carry the Lantern Guild's mark. The watch remembers who sides with the toll-dodgers."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "menu",
+      "type": "choice",
+      "options": [
+        {
+          "id": "ask_pass",
+          "text": {
+            "key": "dlg.ilse_main.menu.ask_pass",
+            "text": "May I have a night pass for the ford?"
+          },
+          "if": {
+            "type": "standing_tier",
+            "params": {
+              "tier": "friendly"
+            }
+          },
+          "visibility": "show_disabled",
+          "disabled_reason": {
+            "key": "dlg.ilse_main.menu.ask_pass.reason",
+            "text": "The captain does not know you well enough."
+          },
+          "to": "pass_granted"
+        },
+        {
+          "id": "patrol",
+          "text": {
+            "key": "dlg.ilse_main.menu.patrol",
+            "text": "Let me help patrol the ford."
+          },
+          "effects": [
+            {
+              "type": "change_standing",
+              "params": {
+                "target": "character",
+                "delta": 12
+              }
+            }
+          ],
+          "to": "patrol_done",
+          "once": true
+        },
+        {
+          "id": "amends",
+          "text": {
+            "key": "dlg.ilse_main.menu.amends",
+            "text": "I'd like to make peace between the watch and the guild."
+          },
+          "if": {
+            "type": "standing",
+            "params": {
+              "target": "faction",
+              "id": "river_watch",
+              "op": "<",
+              "value": 0
+            }
+          },
+          "effects": [
+            {
+              "type": "change_standing",
+              "params": {
+                "target": "faction",
+                "id": "river_watch",
+                "delta": 10,
+                "spillover": true
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "watch.amends",
+              "payload": {
+                "faction": "river_watch"
+              }
+            }
+          ],
+          "to": "amends_done"
+        },
+        {
+          "id": "toll",
+          "text": {
+            "key": "dlg.ilse_main.menu.toll",
+            "text": "What are the tolls for?"
+          },
+          "to": "toll_info"
+        },
+        {
+          "id": "leave",
+          "text": {
+            "key": "dlg.ilse_main.menu.leave",
+            "text": "Never mind."
+          },
+          "to": "bye"
+        }
+      ]
+    },
+    {
+      "id": "patrol_done",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.patrol_done",
+        "text": "Steady hands. I could use more like you."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "amends_done",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.amends_done",
+        "text": "Words are cheap, but I will hear you. The watch eases its stance a little."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "toll_info",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.toll_info",
+        "text": "Tolls pay for the spears, the lamps on the ford and the bridge repairs. Nothing mysterious."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "pass_granted",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.pass_granted",
+        "text": "Here is your pass. Do not make me regret it."
+      },
+      "next": "pass_end"
+    },
+    {
+      "id": "pass_end",
+      "type": "end",
+      "outcome": "pass_granted",
+      "events": [
+        {
+          "name": "watch.pass_granted",
+          "payload": {
+            "pass_type": "night"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bye",
+      "type": "line",
+      "text": {
+        "key": "dlg.ilse_main.bye",
+        "text": "Move along."
+      },
+      "next": "farewell"
+    },
+    {
+      "id": "farewell",
+      "type": "end",
+      "outcome": "goodbye"
+    }
+  ]
+}

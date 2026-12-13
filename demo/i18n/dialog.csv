@@ -1,0 +1,59 @@
+keys,en,de
+chr.captain_ilse.name,Captain Ilse,Hauptfrau Ilse
+chr.mara_trader.name,Mara,Mara
+chr.old_fenn.name,Old Fenn,Der alte Fenn
+dlg.fenn_main.bye,Mind the reeds.,Gib auf das Schilf acht.
+dlg.fenn_main.greet,Hmph. Another traveller tramping through my reeds. What do you want?,"Hmpf. Noch ein Wanderer, der durch mein Schilf stapft. Was willst du?"
+dlg.fenn_main.greet_again,You again. Wipe your boots.,Du schon wieder. Wisch dir die Stiefel ab.
+dlg.fenn_main.ledger_given,Fine. The wet book was no good for kindling anyway. Take it back to Mara.,Na gut. Das nasse Buch taugte ohnehin nicht als Zunder. Bring es zu Mara zurück.
+dlg.fenn_main.marsh_tale,"Fog in the morning, fish by noon. The marsh keeps its own calendar.","Nebel am Morgen, Fische am Mittag. Das Moor hat seinen eigenen Kalender."
+dlg.fenn_main.menu.ask_ledger,"Mara's guild ledger washed up here, didn't it?","Mara's Gildenbuch ist hier angespült worden, nicht wahr?"
+dlg.fenn_main.menu.ask_ledger.reason,He would not know what you are talking about.,"Er wüsste nicht, wovon du sprichst."
+dlg.fenn_main.menu.chop_wood,Let me chop some firewood for you.,Lass mich Feuerholz für dich hacken.
+dlg.fenn_main.menu.leave,I'll leave you in peace.,Ich lasse dich in Ruhe.
+dlg.fenn_main.menu.old_days,Tell me about the marsh.,Erzähl mir vom Moor.
+dlg.fenn_main.menu.rumors,Any rumors?,Gibt es Gerüchte?
+dlg.fenn_main.refuse,Why would I help someone who has not helped me? Chop some wood first.,"Warum sollte ich jemandem helfen, der mir nicht geholfen hat? Hack erst etwas Holz."
+dlg.fenn_main.wood_done,Hm. Not bad. Not bad at all. You may be less useless than you look.,"Hm. Nicht schlecht. Gar nicht schlecht. Vielleicht bist du weniger nutzlos, als du aussiehst."
+dlg.ilse_main.amends_done,"Words are cheap, but I will hear you. The watch eases its stance a little.","Worte sind billig, aber ich höre zu. Die Wache zeigt sich etwas milder."
+dlg.ilse_main.bye,Move along.,Weitergehen.
+dlg.ilse_main.cold_line,You carry the Lantern Guild's mark. The watch remembers who sides with the toll-dodgers.,"Ihr tragt das Zeichen der Laternengilde. Die Wache merkt sich, wer zu den Zollschwindlern hält."
+dlg.ilse_main.greet,State your business. The ford is open to honest folk.,Nennt Euer Anliegen. Die Furt steht ehrlichen Leuten offen.
+dlg.ilse_main.menu.amends,I'd like to make peace between the watch and the guild.,Ich möchte Frieden zwischen Wache und Gilde stiften.
+dlg.ilse_main.menu.ask_pass,May I have a night pass for the ford?,Darf ich einen Nachtpass für die Furt haben?
+dlg.ilse_main.menu.ask_pass.reason,The captain does not know you well enough.,Die Hauptfrau kennt Euch nicht gut genug.
+dlg.ilse_main.menu.leave,Never mind.,Schon gut.
+dlg.ilse_main.menu.patrol,Let me help patrol the ford.,Lasst mich bei der Streife an der Furt helfen.
+dlg.ilse_main.menu.toll,What are the tolls for?,Wofür sind die Zölle?
+dlg.ilse_main.pass_granted,Here is your pass. Do not make me regret it.,Hier ist Euer Pass. Lasst mich das nicht bereuen.
+dlg.ilse_main.patrol_done,Steady hands. I could use more like you.,Ruhige Hände. Solche Leute könnte ich gebrauchen.
+dlg.ilse_main.toll_info,"Tolls pay for the spears, the lamps on the ford and the bridge repairs. Nothing mysterious.","Die Zölle zahlen Speere, die Lampen an der Furt und die Brückenreparatur. Nichts Geheimnisvolles."
+dlg.mara_main.after_shop,"Take your time. Everything has a price, but honest ones.","Lass dir Zeit. Alles hat seinen Preis, aber einen ehrlichen."
+dlg.mara_main.bye,"Safe roads, friend.","Sichere Wege, Freund."
+dlg.mara_main.gossip,The guild grumbles about the river tolls. The watch grumbles back. Same song every market day.,Die Gilde murrt über die Flusszölle. Die Wache murrt zurück. Jeden Markttag dasselbe Lied.
+dlg.mara_main.greet,"Welcome to the crossroads stall! Lamps, rope, candles. Mara at your service.","Willkommen am Marktstand! Lampen, Seile, Kerzen. Mara zu Diensten."
+dlg.mara_main.haggle_result,"Hmm. Half a copper off, and not a coin more!","Hm. Einen halben Kupfer Nachlass, keinen Heller mehr!"
+dlg.mara_main.ilse_reaction,Ilse? Hah. If she wants my books she can queue like everyone else.,"Ilse? Hah. Wenn sie meine Bücher will, soll sie sich anstellen wie alle anderen."
+dlg.mara_main.ledger_explain,"My guild ledger vanished last week, carried off by the river, I think. If the watch finds it first, I am done. Could you look for it?","Mein Gildenbuch ist letzte Woche verschwunden, wohl vom Fluss weggetragen. Wenn die Wache es zuerst findet, bin ich erledigt. Könntest du danach suchen?"
+dlg.mara_main.ledger_hint,"The marsh hut at the reeds. Old Fenn collects whatever the river drops. Be polite to him, he is touchy.","Die Schilfhütte im Moor. Der alte Fenn sammelt alles, was der Fluss hinterlässt. Sei höflich, er ist empfindlich."
+dlg.mara_main.ledger_thanks,You saved me! Take these coins and a guild lantern. The guild will remember you.,Du hast mich gerettet! Nimm diese Münzen und eine Gildenlaterne. Die Gilde wird dich nicht vergessen.
+dlg.mara_main.menu,What can I do for you?,Was kann ich für dich tun?
+dlg.mara_main.menu.ask_ledger,You look worried. Is something wrong?,Du siehst besorgt aus. Stimmt etwas nicht?
+dlg.mara_main.menu.browse,Show me your wares.,Zeig mir deine Waren.
+dlg.mara_main.menu.discount,I heard friends get a discount.,"Ich habe gehört, Freunde bekommen Rabatt."
+dlg.mara_main.menu.discount.reason,I only give discounts to friends.,Rabatt gibt es nur für Freunde.
+dlg.mara_main.menu.guild_gossip,Any gossip from the guild?,Gibt es Klatsch aus der Gilde?
+dlg.mara_main.menu.haggle,Let's haggle.,Lass uns feilschen.
+dlg.mara_main.menu.haggle.reason,She is tired of haggling for now.,Sie hat vorerst genug vom Feilschen.
+dlg.mara_main.menu.leave,Goodbye.,Auf Wiedersehen.
+dlg.mara_main.menu.ledger_hint,Where might the ledger have gone?,Wo könnte das Hauptbuch geblieben sein?
+dlg.mara_main.menu.met_ilse,Captain Ilse at the ford asked about you.,Hauptfrau Ilse an der Furt hat nach dir gefragt.
+dlg.mara_main.menu.return_ledger,I found your ledger. Here it is.,Ich habe dein Hauptbuch gefunden. Hier ist es.
+dlg.mara_main.menu.rumors,Heard any village rumors?,Gibt es Gerüchte im Dorf?
+dlg.mara_main.thanks_back,"My ledger's safe and my stall is saved. Whatever you need, ask.","Mein Hauptbuch ist sicher und mein Stand gerettet. Was du auch brauchst, frag nur."
+dlg.mara_main.welcome_back,Back again? Good. Business is better with familiar faces.,Schon wieder da? Gut. Mit bekannten Gesichtern läuft das Geschäft besser.
+dlg.village_rumors.intro,You listen for a while at the well. The villagers have plenty to say.,Du lauschst eine Weile am Brunnen. Die Dorfbewohner haben viel zu erzählen.
+dlg.village_rumors.rumor1,Someone says the guild's lanterns burn brighter than the watch's lamps. Someone else says that is because the guild skips the oil tax.,"Jemand sagt, die Laternen der Gilde brennen heller als die Lampen der Wache. Jemand anderes meint, das liege an der gesparten Öl-Steuer."
+dlg.village_rumors.rumor2,A child swears the marsh hermit talks to the herons.,"Ein Kind schwört, der Einsiedler im Moor spreche mit den Reihern."
+fac.lantern_guild.name,Lantern Guild,Laternengilde
+fac.river_watch.name,River Watch,Flusswacht

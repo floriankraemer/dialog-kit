@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "captain_ilse",
+  "name": {
+    "key": "chr.captain_ilse.name",
+    "text": "Captain Ilse"
+  },
+  "faction": "river_watch",
+  "tags": [
+    "militia",
+    "human"
+  ],
+  "default_dialog": "ilse_main",
+  "persona": {
+    "description": "Captain of the River Watch, responsible for the ford and the toll post.",
+    "personality": "Stern, fair, dry humour.",
+    "speech_style": "Clipped military phrases.",
+    "knowledge": "Who crosses the ford, toll records, patrol routes.",
+    "secrets": "The watch is short of spears and keeps it quiet.",
+    "goals": "Keep the ford safe and the tolls honest.",
+    "boundaries": "Never accepts bribes, never discusses patrol strength.",
+    "example_lines": [
+      "State your business.",
+      "The ford is open, the law is not negotiable."
+    ]
+  },
+  "attributes": {
+    "post": "ford"
+  }
+}

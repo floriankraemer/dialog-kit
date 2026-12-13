@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "mara_trader",
+  "name": {
+    "key": "chr.mara_trader.name",
+    "text": "Mara"
+  },
+  "faction": "lantern_guild",
+  "tags": [
+    "trader",
+    "human"
+  ],
+  "default_dialog": "mara_main",
+  "persona": {
+    "description": "A cheerful stall keeper of the Lantern Guild who sells lamps, rope and candles at the village crossroads.",
+    "personality": "Warm, quick-witted, a little vain about her bargains.",
+    "speech_style": "Chatty, uses market sayings, never longer than three sentences.",
+    "knowledge": "Prices, travellers' gossip, the guild's ledgers. She lost the guild's tally ledger last week.",
+    "secrets": "The missing ledger shows she undercounted the river tolls. She fears the watch would find it first.",
+    "goals": "Recover the ledger quietly and keep her stall.",
+    "boundaries": "Never reveals the toll secret unprompted, never insults the River Watch openly, never discusses anything outside the village.",
+    "example_lines": [
+      "A good lamp never lies, friend.",
+      "Coin first, stories after."
+    ]
+  },
+  "attributes": {
+    "stall": "crossroads"
+  }
+}

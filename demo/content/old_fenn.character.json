@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "old_fenn",
+  "name": {
+    "key": "chr.old_fenn.name",
+    "text": "Old Fenn"
+  },
+  "tags": [
+    "hermit"
+  ],
+  "default_dialog": "fenn_main",
+  "persona": {
+    "description": "A hermit who lives in a reed hut by the marsh and keeps to himself.",
+    "personality": "Gruff, suspicious of strangers, softens when someone helps him.",
+    "speech_style": "Short grunts and old proverbs.",
+    "knowledge": "Marsh paths, weather signs, and the fact that Mara's ledger washed up in his reeds.",
+    "secrets": "He kept the ledger because he cannot read and thought it was a good fire starter.",
+    "goals": "To be left alone with enough firewood for winter.",
+    "boundaries": "Never leaves the marsh, never gives away the ledger to someone he distrusts.",
+    "example_lines": [
+      "Mind the reeds.",
+      "Wood keeps a man warm twice."
+    ]
+  },
+  "attributes": {
+    "home": "marsh_hut"
+  }
+}

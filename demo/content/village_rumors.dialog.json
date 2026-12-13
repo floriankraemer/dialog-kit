@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "id": "village_rumors",
+  "entry": "intro",
+  "nodes": [
+    {
+      "id": "intro",
+      "type": "line",
+      "speaker": "narrator",
+      "text": {
+        "key": "dlg.village_rumors.intro",
+        "text": "You listen for a while at the well. The villagers have plenty to say."
+      },
+      "next": "rumor1"
+    },
+    {
+      "id": "rumor1",
+      "type": "line",
+      "speaker": "narrator",
+      "text": {
+        "key": "dlg.village_rumors.rumor1",
+        "text": "Someone says the guild's lanterns burn brighter than the watch's lamps. Someone else says that is because the guild skips the oil tax."
+      },
+      "next": "rumor2"
+    },
+    {
+      "id": "rumor2",
+      "type": "line",
+      "speaker": "narrator",
+      "text": {
+        "key": "dlg.village_rumors.rumor2",
+        "text": "A child swears the marsh hermit talks to the herons."
+      },
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "type": "end",
+      "outcome": "rumors_heard"
+    }
+  ]
+}

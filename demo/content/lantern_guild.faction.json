@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "lantern_guild",
+  "name": {
+    "key": "fac.lantern_guild.name",
+    "text": "Lantern Guild"
+  },
+  "relations": {
+    "river_watch": -0.3
+  },
+  "attributes": {
+    "color": "gold",
+    "relation_reason": "The guild resents the watch's river tolls; the watch suspects the guild of dodging them."
+  }
+}

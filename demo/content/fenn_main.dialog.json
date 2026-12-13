@@ -1,0 +1,221 @@
+{
+  "format": 1,
+  "id": "fenn_main",
+  "character": "old_fenn",
+  "entry": "start",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "branch",
+      "routes": [
+        {
+          "if": {
+            "type": "visited",
+            "params": {
+              "node": "greet"
+            }
+          },
+          "to": "greet_again"
+        }
+      ],
+      "default": "greet"
+    },
+    {
+      "id": "greet",
+      "type": "line",
+      "text": {
+        "key": "dlg.fenn_main.greet",
+        "text": "Hmph. Another traveller tramping through my reeds. What do you want?"
+      },
+      "next": "menu"
+    },
+    {
+      "id": "greet_again",
+      "type": "line",
+      "text": {
+        "key": "dlg.fenn_main.greet_again",
+        "text": "You again. Wipe your boots."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "menu",
+      "type": "choice",
+      "options": [
+        {
+          "id": "ask_ledger",
+          "text": {
+            "key": "dlg.fenn_main.menu.ask_ledger",
+            "text": "Mara's guild ledger washed up here, didn't it?"
+          },
+          "if": {
+            "all": [
+              {
+                "type": "quest_state",
+                "params": {
+                  "quest": "lost_ledger",
+                  "state": "active"
+                }
+              },
+              {
+                "not": {
+                  "type": "quest_objective",
+                  "params": {
+                    "quest": "lost_ledger",
+                    "objective": "ledger_found"
+                  }
+                }
+              }
+            ]
+          },
+          "visibility": "show_disabled",
+          "disabled_reason": {
+            "key": "dlg.fenn_main.menu.ask_ledger.reason",
+            "text": "He would not know what you are talking about."
+          },
+          "to": "ledger_check"
+        },
+        {
+          "id": "chop_wood",
+          "text": {
+            "key": "dlg.fenn_main.menu.chop_wood",
+            "text": "Let me chop some firewood for you."
+          },
+          "effects": [
+            {
+              "type": "change_standing",
+              "params": {
+                "target": "character",
+                "delta": 10
+              }
+            }
+          ],
+          "to": "wood_done",
+          "once": true
+        },
+        {
+          "id": "old_days",
+          "text": {
+            "key": "dlg.fenn_main.menu.old_days",
+            "text": "Tell me about the marsh."
+          },
+          "to": "marsh_tale"
+        },
+        {
+          "id": "rumors",
+          "text": {
+            "key": "dlg.fenn_main.menu.rumors",
+            "text": "Any rumors?"
+          },
+          "to": "to_rumors"
+        },
+        {
+          "id": "leave",
+          "text": {
+            "key": "dlg.fenn_main.menu.leave",
+            "text": "I'll leave you in peace."
+          },
+          "to": "bye"
+        }
+      ]
+    },
+    {
+      "id": "ledger_check",
+      "type": "branch",
+      "routes": [
+        {
+          "if": {
+            "type": "standing",
+            "params": {
+              "target": "character",
+              "op": ">=",
+              "value": 5
+            }
+          },
+          "to": "give_ledger"
+        }
+      ],
+      "default": "refuse"
+    },
+    {
+      "id": "refuse",
+      "type": "line",
+      "text": {
+        "key": "dlg.fenn_main.refuse",
+        "text": "Why would I help someone who has not helped me? Chop some wood first."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "give_ledger",
+      "type": "action",
+      "effects": [
+        {
+          "type": "quest_advance",
+          "params": {
+            "quest": "lost_ledger",
+            "objective": "ledger_found"
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "quest.objective",
+          "payload": {
+            "quest": "lost_ledger",
+            "objective": "ledger_found"
+          }
+        }
+      ],
+      "next": "ledger_given"
+    },
+    {
+      "id": "ledger_given",
+      "type": "line",
+      "text": {
+        "key": "dlg.fenn_main.ledger_given",
+        "text": "Fine. The wet book was no good for kindling anyway. Take it back to Mara."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "wood_done",
+      "type": "line",
+      "text": {
+        "key": "dlg.fenn_main.wood_done",
+        "text": "Hm. Not bad. Not bad at all. You may be less useless than you look."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "marsh_tale",
+      "type": "ai_line",
+      "instruction": "Fenn grumbles a short story about the marsh and its weather signs.",
+      "fallback": {
+        "key": "dlg.fenn_main.marsh_tale",
+        "text": "Fog in the morning, fish by noon. The marsh keeps its own calendar."
+      },
+      "max_tokens": 100,
+      "next": "menu"
+    },
+    {
+      "id": "to_rumors",
+      "type": "jump",
+      "graph": "village_rumors"
+    },
+    {
+      "id": "bye",
+      "type": "line",
+      "text": {
+        "key": "dlg.fenn_main.bye",
+        "text": "Mind the reeds."
+      },
+      "next": "farewell"
+    },
+    {
+      "id": "farewell",
+      "type": "end",
+      "outcome": "goodbye"
+    }
+  ]
+}

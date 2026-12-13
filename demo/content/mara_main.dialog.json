@@ -1,0 +1,438 @@
+{
+  "format": 1,
+  "id": "mara_main",
+  "character": "mara_trader",
+  "entry": "start",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "branch",
+      "routes": [
+        {
+          "if": {
+            "type": "quest_state",
+            "params": {
+              "quest": "lost_ledger",
+              "state": "completed"
+            }
+          },
+          "to": "thanks_back"
+        },
+        {
+          "if": {
+            "type": "visited",
+            "params": {
+              "node": "greet"
+            }
+          },
+          "to": "welcome_back"
+        }
+      ],
+      "default": "greet"
+    },
+    {
+      "id": "greet",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.greet",
+        "text": "Welcome to the crossroads stall! Lamps, rope, candles. Mara at your service."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "welcome_back",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.welcome_back",
+        "text": "Back again? Good. Business is better with familiar faces."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "thanks_back",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.thanks_back",
+        "text": "My ledger's safe and my stall is saved. Whatever you need, ask."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "menu",
+      "type": "choice",
+      "prompt": {
+        "key": "dlg.mara_main.menu",
+        "text": "What can I do for you?"
+      },
+      "options": [
+        {
+          "id": "browse",
+          "text": {
+            "key": "dlg.mara_main.menu.browse",
+            "text": "Show me your wares."
+          },
+          "events": [
+            {
+              "name": "shop.open",
+              "payload": {
+                "shop": "general",
+                "discount": 0.0
+              }
+            }
+          ],
+          "to": "after_shop"
+        },
+        {
+          "id": "discount",
+          "text": {
+            "key": "dlg.mara_main.menu.discount",
+            "text": "I heard friends get a discount."
+          },
+          "if": {
+            "type": "standing_tier",
+            "params": {
+              "tier": "friendly"
+            }
+          },
+          "visibility": "show_disabled",
+          "disabled_reason": {
+            "key": "dlg.mara_main.menu.discount.reason",
+            "text": "I only give discounts to friends."
+          },
+          "events": [
+            {
+              "name": "shop.open",
+              "payload": {
+                "shop": "general",
+                "discount": 0.2
+              }
+            }
+          ],
+          "to": "after_shop"
+        },
+        {
+          "id": "haggle",
+          "text": {
+            "key": "dlg.mara_main.menu.haggle",
+            "text": "Let's haggle."
+          },
+          "if": {
+            "type": "var",
+            "params": {
+              "scope": "dialog",
+              "name": "haggles",
+              "op": "<",
+              "value": 2
+            }
+          },
+          "visibility": "show_disabled",
+          "disabled_reason": {
+            "key": "dlg.mara_main.menu.haggle.reason",
+            "text": "She is tired of haggling for now."
+          },
+          "effects": [
+            {
+              "type": "set_var",
+              "params": {
+                "scope": "dialog",
+                "name": "haggles",
+                "op": "add",
+                "value": 1
+              }
+            }
+          ],
+          "to": "haggle_result"
+        },
+        {
+          "id": "ask_ledger",
+          "text": {
+            "key": "dlg.mara_main.menu.ask_ledger",
+            "text": "You look worried. Is something wrong?"
+          },
+          "if": {
+            "type": "quest_state",
+            "params": {
+              "quest": "lost_ledger",
+              "state": "not_started"
+            }
+          },
+          "effects": [
+            {
+              "type": "quest_start",
+              "params": {
+                "quest": "lost_ledger"
+              }
+            },
+            {
+              "type": "set_var",
+              "params": {
+                "scope": "player",
+                "name": "knows_ledger_story",
+                "value": true
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "quest.started",
+              "payload": {
+                "quest": "lost_ledger"
+              }
+            }
+          ],
+          "to": "ledger_explain",
+          "once": true
+        },
+        {
+          "id": "ledger_hint",
+          "text": {
+            "key": "dlg.mara_main.menu.ledger_hint",
+            "text": "Where might the ledger have gone?"
+          },
+          "if": {
+            "all": [
+              {
+                "type": "option_chosen",
+                "params": {
+                  "option": "ask_ledger"
+                }
+              },
+              {
+                "type": "quest_state",
+                "params": {
+                  "quest": "lost_ledger",
+                  "state": "active"
+                }
+              },
+              {
+                "not": {
+                  "type": "quest_objective",
+                  "params": {
+                    "quest": "lost_ledger",
+                    "objective": "ledger_found"
+                  }
+                }
+              }
+            ]
+          },
+          "to": "ledger_hint"
+        },
+        {
+          "id": "return_ledger",
+          "text": {
+            "key": "dlg.mara_main.menu.return_ledger",
+            "text": "I found your ledger. Here it is."
+          },
+          "if": {
+            "all": [
+              {
+                "type": "quest_state",
+                "params": {
+                  "quest": "lost_ledger",
+                  "state": "active"
+                }
+              },
+              {
+                "type": "quest_objective",
+                "params": {
+                  "quest": "lost_ledger",
+                  "objective": "ledger_found"
+                }
+              }
+            ]
+          },
+          "to": "ledger_done"
+        },
+        {
+          "id": "guild_gossip",
+          "text": {
+            "key": "dlg.mara_main.menu.guild_gossip",
+            "text": "Any gossip from the guild?"
+          },
+          "if": {
+            "type": "faction_member",
+            "params": {
+              "faction": "lantern_guild"
+            }
+          },
+          "to": "gossip"
+        },
+        {
+          "id": "met_ilse",
+          "text": {
+            "key": "dlg.mara_main.menu.met_ilse",
+            "text": "Captain Ilse at the ford asked about you."
+          },
+          "if": {
+            "type": "flag",
+            "params": {
+              "scope": "player",
+              "name": "met_ilse"
+            }
+          },
+          "to": "ilse_reaction"
+        },
+        {
+          "id": "rumors",
+          "text": {
+            "key": "dlg.mara_main.menu.rumors",
+            "text": "Heard any village rumors?"
+          },
+          "to": "to_rumors"
+        },
+        {
+          "id": "leave",
+          "text": {
+            "key": "dlg.mara_main.menu.leave",
+            "text": "Goodbye."
+          },
+          "to": "bye"
+        }
+      ]
+    },
+    {
+      "id": "after_shop",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.after_shop",
+        "text": "Take your time. Everything has a price, but honest ones."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "haggle_result",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.haggle_result",
+        "text": "Hmm. Half a copper off, and not a coin more!"
+      },
+      "next": "menu"
+    },
+    {
+      "id": "ledger_explain",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.ledger_explain",
+        "text": "My guild ledger vanished last week, carried off by the river, I think. If the watch finds it first, I am done. Could you look for it?"
+      },
+      "next": "menu"
+    },
+    {
+      "id": "ledger_hint",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.ledger_hint",
+        "text": "The marsh hut at the reeds. Old Fenn collects whatever the river drops. Be polite to him, he is touchy."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "ledger_done",
+      "type": "action",
+      "effects": [
+        {
+          "type": "quest_complete",
+          "params": {
+            "quest": "lost_ledger"
+          }
+        },
+        {
+          "type": "change_standing",
+          "params": {
+            "target": "faction",
+            "id": "lantern_guild",
+            "delta": 20,
+            "spillover": true
+          }
+        },
+        {
+          "type": "change_standing",
+          "params": {
+            "target": "character",
+            "delta": 10
+          }
+        },
+        {
+          "type": "set_var",
+          "params": {
+            "scope": "player",
+            "name": "ledger_returned",
+            "value": true
+          }
+        },
+        {
+          "type": "emit_event",
+          "params": {
+            "name": "guild.ledger_returned",
+            "payload": {
+              "quest": "lost_ledger"
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "quest.reward",
+          "payload": {
+            "quest": "lost_ledger",
+            "gold": 50,
+            "item": "Guild lantern"
+          }
+        }
+      ],
+      "next": "ledger_thanks"
+    },
+    {
+      "id": "ledger_thanks",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.ledger_thanks",
+        "text": "You saved me! Take these coins and a guild lantern. The guild will remember you."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "gossip",
+      "type": "ai_line",
+      "instruction": "Mara gossips briefly about guild business, hinting at tension with the River Watch without revealing her secret.",
+      "fallback": {
+        "key": "dlg.mara_main.gossip",
+        "text": "The guild grumbles about the river tolls. The watch grumbles back. Same song every market day."
+      },
+      "max_tokens": 120,
+      "next": "menu"
+    },
+    {
+      "id": "ilse_reaction",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.ilse_reaction",
+        "text": "Ilse? Hah. If she wants my books she can queue like everyone else."
+      },
+      "next": "menu"
+    },
+    {
+      "id": "to_rumors",
+      "type": "jump",
+      "graph": "village_rumors",
+      "node": "intro"
+    },
+    {
+      "id": "bye",
+      "type": "line",
+      "text": {
+        "key": "dlg.mara_main.bye",
+        "text": "Safe roads, friend."
+      },
+      "next": "farewell"
+    },
+    {
+      "id": "farewell",
+      "type": "end",
+      "outcome": "goodbye"
+    }
+  ],
+  "variables": {
+    "haggles": 0
+  }
+}

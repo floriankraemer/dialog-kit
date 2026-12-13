@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "river_watch",
+  "name": {
+    "key": "fac.river_watch.name",
+    "text": "River Watch"
+  },
+  "relations": {
+    "lantern_guild": -0.3
+  },
+  "attributes": {
+    "color": "blue",
+    "relation_reason": "The watch collects tolls that the guild's merchants consider theft."
+  }
+}
