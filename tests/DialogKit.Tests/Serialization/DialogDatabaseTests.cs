@@ -52,7 +52,7 @@ public class DialogDatabaseTests : System.IDisposable
         Directory.CreateDirectory(Path.Combine(_dir, "sub", "deep"));
         File.WriteAllText(Path.Combine(_dir, "merchant.character.json"), _s.Write(Samples.FullCharacter()));
         File.WriteAllText(Path.Combine(_dir, "sub", "guild.faction.json"), _s.Write(Samples.FullFaction()));
-        File.WriteAllText(Path.Combine(_dir, "sub", "deep", "intro.dialog.json"), _s.Write(Samples.FullGraph()));
+        File.WriteAllText(Path.Combine(_dir, "sub", "deep", "merchant_intro.dialog.json"), _s.Write(Samples.FullGraph()));
         File.WriteAllText(Path.Combine(_dir, "readme.txt"), "ignore me");
 
         var files = new FileSystemContentSource(_dir).ReadAll().ToList();
@@ -83,8 +83,8 @@ public class DialogDatabaseTests : System.IDisposable
     {
         var src = new ListSource(
             new ContentFile("bad.dialog.json", "{ not json"),
-            new ContentFile("old.faction.json", """{"format":7,"id":"f"}"""),
-            new ContentFile("ok.character.json", _s.Write(Samples.FullCharacter())));
+            new ContentFile("old.faction.json", """{"format":7,"id":"old"}"""),
+            new ContentFile("merchant.character.json", _s.Write(Samples.FullCharacter())));
         var result = DialogContentLoader.Load(src, _s);
         Assert.Equal(2, result.Issues.Count);
         Assert.All(result.Issues, i =>
@@ -102,12 +102,53 @@ public class DialogDatabaseTests : System.IDisposable
     {
         var first = _s.Write(Samples.FullCharacter());
         var second = _s.Write(Samples.FullCharacter() with { Tags = new[] { "other" } });
-        var result = DialogContentLoader.Load(new ListSource(new ContentFile("a/m.character.json", first), new ContentFile("b/m.character.json", second)), _s);
+        var result = DialogContentLoader.Load(new ListSource(new ContentFile("a/merchant.character.json", first), new ContentFile("b/merchant.character.json", second)), _s);
         var issue = Assert.Single(result.Issues);
         Assert.Equal("duplicate_id", issue.Code);
         Assert.Equal(IssueSeverity.Error, issue.Severity);
         Assert.Equal("merchant", issue.CharacterId);
-        Assert.Contains("b/m.character.json", issue.Message);
+        Assert.Contains("b/merchant.character.json", issue.Message);
         Assert.Equal("trader", result.Database.GetCharacter("merchant")!.Tags[0]);
+    }
+}
+
+public class ContentLoaderIdAndSizeTests : System.IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "dialogkit_" + System.Guid.NewGuid().ToString("N"));
+    private readonly DialogJsonSerializer _s = new();
+
+    public ContentLoaderIdAndSizeTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private sealed class ListSource : IContentSource
+    {
+        private readonly ContentFile[] _files;
+        public ListSource(params ContentFile[] files) => _files = files;
+        public IEnumerable<ContentFile> ReadAll() => _files;
+    }
+
+    [Fact]
+    public void File_id_must_match_json_id_and_file_is_skipped()
+    {
+        var json = _s.Write(Samples.FullCharacter()); // id "merchant"
+        var result = DialogContentLoader.Load(new ListSource(new ContentFile("foo.character.json", json)), _s);
+        var issue = Assert.Single(result.Issues);
+        Assert.Equal("id_mismatch", issue.Code);
+        Assert.Equal(IssueSeverity.Error, issue.Severity);
+        Assert.Contains("foo.character.json", issue.Message);
+        Assert.Contains("'foo'", issue.Message);
+        Assert.Contains("'merchant'", issue.Message);
+        Assert.Null(result.Database.GetCharacter("merchant"));
+    }
+
+    [Fact]
+    public void Oversize_file_is_reported_not_read()
+    {
+        File.WriteAllText(Path.Combine(_dir, "big.character.json"), new string(' ', (int)ContentFileNames.MaxFileBytes + 1));
+        var result = DialogContentLoader.Load(new FileSystemContentSource(_dir), _s);
+        var issue = Assert.Single(result.Issues);
+        Assert.Equal("parse_error", issue.Code);
+        Assert.Contains("big.character.json", issue.Message);
+        Assert.Contains("larger than 4 MiB", issue.Message);
     }
 }

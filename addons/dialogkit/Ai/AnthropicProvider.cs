@@ -77,7 +77,7 @@ public sealed class AnthropicProvider : IDialogAiProvider
     {
         using var message = BuildMessage(request, stream: true);
         var response = await AiHttp.SendAsync(_http, message, _options.Timeout, true, "Anthropic", _options.ApiKey, ct).ConfigureAwait(false);
-        await foreach (var line in AiHttp.ReadLinesAsync(response, ct).ConfigureAwait(false))
+        await foreach (var line in AiHttp.ReadLinesAsync(response, _options.Timeout, ct).ConfigureAwait(false))
         {
             if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
             var evt = ParseEvent(line[5..].Trim(), _options.ApiKey);

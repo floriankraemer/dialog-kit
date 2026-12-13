@@ -8,8 +8,8 @@ namespace DialogKit.Serialization;
 /// <summary>The three kinds of content files.</summary>
 public enum ContentKind { Character, Faction, Graph }
 
-/// <summary>A content file: its path (for messages) and its text.</summary>
-public sealed record ContentFile(string Path, string Text);
+/// <summary>A content file: its path (for messages) and its text. Error is set instead of text when the file could not be read (for example too large).</summary>
+public sealed record ContentFile(string Path, string Text, string? Error = null);
 
 /// <summary>Where content files come from (a folder, a Godot resource directory, test data ...).</summary>
 public interface IContentSource
@@ -23,6 +23,17 @@ public static class ContentFileNames
     public const string CharacterSuffix = ".character.json";
     public const string FactionSuffix = ".faction.json";
     public const string GraphSuffix = ".dialog.json";
+
+    /// <summary>Largest content file that is read (4 MiB); bigger files are reported instead.</summary>
+    public const long MaxFileBytes = 4L * 1024 * 1024;
+
+    /// <summary>The id a file name stands for (name without the kind suffix), or null when the suffix does not match.</summary>
+    public static string? IdOf(ContentKind kind, string path)
+    {
+        var name = path[(path.LastIndexOfAny(new[] { (char)47, (char)92 }) + 1)..];
+        var suffix = SuffixOf(kind);
+        return name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? name[..^suffix.Length] : null;
+    }
 
     public static string For(ContentKind kind, string id) => id + SuffixOf(kind);
 
@@ -58,6 +69,12 @@ public sealed class FileSystemContentSource : IContentSource
             .Select(p => System.IO.Path.GetRelativePath(_root, p).Replace('\\', '/'))
             .OrderBy(p => p, StringComparer.Ordinal);
         foreach (var rel in paths)
-            yield return new ContentFile(rel, File.ReadAllText(System.IO.Path.Combine(_root, rel)));
+        {
+            var full = System.IO.Path.Combine(_root, rel);
+            if (new FileInfo(full).Length > ContentFileNames.MaxFileBytes)
+                yield return new ContentFile(rel, "", $"file is larger than {ContentFileNames.MaxFileBytes / (1024 * 1024)} MiB");
+            else
+                yield return new ContentFile(rel, File.ReadAllText(full));
+        }
     }
 }

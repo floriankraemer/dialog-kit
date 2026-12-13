@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DialogKit.Core;
 
 namespace DialogKit.Localization;
 
@@ -10,11 +11,14 @@ public static class CsvLocalizationReader
     /// <summary>Parses CSV text into a table. Missing trailing cells read as empty; a later duplicate key wins.</summary>
     public static LocalizationTable Read(string csv)
     {
-        var rows = CsvCodec.Parse(csv);
+        var rows = CsvCodec.Parse(csv).Select(r => r.Select(CsvCodec.Unprotect).ToList()).ToList();
         if (rows.Count == 0)
             return new LocalizationTable(new List<string>(), new Dictionary<string, IReadOnlyDictionary<string, string>>());
 
         var locales = rows[0].Skip(1).ToList();
+        var duplicate = locales.GroupBy(l => l, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate is not null)
+            throw new DialogException($"The CSV header lists the locale column '{duplicate.Key}' more than once.");
         var columns = locales.ToDictionary(l => l, _ => new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.Ordinal);
         foreach (var row in rows.Skip(1))
         {

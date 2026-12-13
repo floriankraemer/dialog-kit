@@ -65,7 +65,7 @@ public sealed class OllamaProvider : IDialogAiProvider
     {
         using var message = BuildMessage(request, stream: true);
         var response = await AiHttp.SendAsync(_http, message, _options.Timeout, true, "Ollama", null, ct).ConfigureAwait(false);
-        await foreach (var line in AiHttp.ReadLinesAsync(response, ct).ConfigureAwait(false))
+        await foreach (var line in AiHttp.ReadLinesAsync(response, _options.Timeout, ct).ConfigureAwait(false))
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             var (text, done) = ParseLine(line);

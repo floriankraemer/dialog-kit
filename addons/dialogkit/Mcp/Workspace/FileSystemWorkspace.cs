@@ -29,15 +29,19 @@ public sealed class FileSystemWorkspace : IDialogWorkspace
     /// <summary>The absolute content root.</summary>
     public string Root => _root;
 
+    private static readonly EnumerationOptions Recursive = new()
+    {
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+    };
+
     public IReadOnlyList<string> List(ContentKind kind)
     {
         if (!Directory.Exists(_root)) return Array.Empty<string>();
-        var suffix = ContentFileNames.SuffixOf(kind);
-        return Directory.EnumerateFiles(_root, "*" + suffix, SearchOption.AllDirectories)
-            .Select(p => Path.GetFileName(p))
-            .Where(n => n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            .Select(n => n[..^suffix.Length])
-            .Where(ContentIds.IsValid)
+        return Directory.EnumerateFiles(_root, "*" + ContentFileNames.SuffixOf(kind), Recursive)
+            .Select(p => ContentFileNames.IdOf(kind, p))
+            .Where(id => id is not null && ContentIds.IsValid(id))
+            .Select(id => id!)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToList();
@@ -46,7 +50,7 @@ public sealed class FileSystemWorkspace : IDialogWorkspace
     public string? Read(ContentKind kind, string id)
     {
         var path = Find(kind, WorkspacePaths.RequireId(id));
-        return path is null ? null : File.ReadAllText(path);
+        return path is null ? null : ReadChecked(path);
     }
 
     public void Write(ContentKind kind, string id, string json)
@@ -59,6 +63,7 @@ public sealed class FileSystemWorkspace : IDialogWorkspace
     {
         var path = Find(kind, WorkspacePaths.RequireId(id));
         if (path is null) return false;
+        RejectLinks(path);
         File.Delete(path);
         return true;
     }
@@ -66,7 +71,7 @@ public sealed class FileSystemWorkspace : IDialogWorkspace
     public string? ReadFile(string relativePath)
     {
         var path = Resolve(relativePath);
-        return File.Exists(path) ? File.ReadAllText(path) : null;
+        return File.Exists(path) ? ReadChecked(path) : null;
     }
 
     public void WriteFile(string relativePath, string text) => WriteAtomic(Resolve(relativePath), text);
@@ -77,7 +82,7 @@ public sealed class FileSystemWorkspace : IDialogWorkspace
         var name = ContentFileNames.For(kind, id);
         var direct = Path.Combine(_root, name);
         if (File.Exists(direct)) return direct;
-        return Directory.EnumerateFiles(_root, name, SearchOption.AllDirectories)
+        return Directory.EnumerateFiles(_root, name, Recursive)
             .OrderBy(p => p, StringComparer.Ordinal)
             .FirstOrDefault(p => string.Equals(Path.GetFileName(p), name, StringComparison.OrdinalIgnoreCase));
     }
@@ -91,8 +96,33 @@ public sealed class FileSystemWorkspace : IDialogWorkspace
         return full;
     }
 
-    private static void WriteAtomic(string target, string text)
+    /// <summary>Reads a file after checking links and the size cap (<see cref="ContentFileNames.MaxFileBytes"/>).</summary>
+    private string ReadChecked(string path)
     {
+        RejectLinks(path);
+        if (new FileInfo(path).Length > ContentFileNames.MaxFileBytes)
+            throw new DialogException($"'{Path.GetRelativePath(_root, path).Replace('\\', '/')}' is larger than {ContentFileNames.MaxFileBytes / (1024 * 1024)} MiB.");
+        return File.ReadAllText(path);
+    }
+
+    /// <summary>Rejects any existing directory or file between the root and <paramref name="target"/> that is a symlink or reparse point.</summary>
+    private void RejectLinks(string target)
+    {
+        var relative = Path.GetRelativePath(_root, target);
+        var current = _root;
+        foreach (var segment in relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            if (!info.Exists) break;
+            if (info.LinkTarget is not null || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new DialogException($"'{relative.Replace('\\', '/')}' passes through a symbolic link or junction, which is not allowed.");
+        }
+    }
+
+    private void WriteAtomic(string target, string text)
+    {
+        RejectLinks(target);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

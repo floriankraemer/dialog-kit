@@ -178,4 +178,16 @@ public class SimulationToolsTests
         var plain = McpKit.Host(ws);
         Assert.Equal("Fallback.", (string)McpKit.Ok(plain, "dialog_sim_start", "{\"graph\":\"ai\"}")["step"]!["text"]!);
     }
+
+    [Fact]
+    public void BadArgumentLeavesThePreviousContextIntact()
+    {
+        var host = McpKit.Host(WorkspaceWithVip());
+        McpKit.Ok(host, "dialog_sim_set_context", "{\"standing\":{\"npc\":25},\"locale\":\"de\"}");
+        Assert.Contains("quest state", McpKit.Fail(host, "dialog_sim_set_context",
+            "{\"reset\":true,\"standing\":{\"npc\":5},\"quests\":{\"q1\":\"sleeping\"},\"locale\":\"fr\"}"));
+        var state = McpKit.Ok(host, "dialog_sim_state");
+        Assert.Equal("de", (string)state["locale"]!);
+        Assert.Equal(25, (double)state["context"]!["standing.npc"]!);
+    }
 }

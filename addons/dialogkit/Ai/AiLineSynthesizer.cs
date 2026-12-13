@@ -33,9 +33,7 @@ public sealed class AiLineSynthesizer : ILineSynthesizer
     public async Task<string> SynthesizeAsync(AiLineNode node, DialogContext context, CancellationToken ct = default)
     {
         var input = PromptInputFactory.From(context, RelevantQuestCollector.Collect(context.Graph));
-        var instruction = string.IsNullOrWhiteSpace(node.Instruction)
-            ? "Say your next line."
-            : "Say your next line. Goal: " + node.Instruction.Trim();
+        var instruction = BuildInstruction(node.Instruction);
         var request = new AiRequest(_prompts.BuildSystemPrompt(input), TranscriptMessages.Build(context, instruction))
         {
             MaxTokens = node.MaxTokens,
@@ -48,6 +46,10 @@ public sealed class AiLineSynthesizer : ILineSynthesizer
         if (line.Length == 0) throw new DialogAiException("The AI returned an empty line.");
         return line;
     }
+
+    /// <summary>The user-turn text asking for the next line, with the authored goal when given.</summary>
+    public static string BuildInstruction(string? instruction) =>
+        string.IsNullOrWhiteSpace(instruction) ? "Say your next line." : "Say your next line. Goal: " + instruction.Trim();
 
     /// <summary>Trim, keep the first paragraph, strip wrapping quotes.</summary>
     internal static string Clean(string? text)

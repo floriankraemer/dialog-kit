@@ -237,12 +237,13 @@ The files written by the serializer use the same content with its own indentatio
 
 `DialogValidator.ValidateAll` checks every graph, character and faction; `ValidateGraph` checks one graph.
 Each issue has a severity, a stable code and a message, plus the ids that locate it (`GraphId`, `NodeId`, `OptionId`, `CharacterId`, `FactionId`).
-The loader adds `parse_error` and `duplicate_id`.
+The loader adds `parse_error` (also used for files larger than 4 MiB), `duplicate_id` and `id_mismatch`.
 
 | Code                       | Severity | Meaning |
 |----------------------------|----------|---------|
 | `parse_error`              | Error    | A content file is malformed, incomplete or from a newer format. The message starts with the file path and JSON path. |
 | `duplicate_id`             | Error    | A second file defines an id that already exists for its kind. The first file is kept. |
+| `id_mismatch`              | Error    | The id in a file name (`{id}.dialog.json`) differs from the `id` inside the JSON. The file is skipped. |
 | `missing_entry`            | Error    | The entry node does not exist in the graph. |
 | `duplicate_node_id`        | Error    | Two nodes share an id. |
 | `dangling_target`          | Error    | A `next`, `to`, route target or `default` names a node that does not exist. |

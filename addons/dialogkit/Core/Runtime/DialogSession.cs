@@ -73,8 +73,30 @@ public sealed class DialogSession : IDialogSession, ITranscriptWriter, IStepHost
 
     void IStepHost.Publish(string name, ParamBag payload) => Publish(name, payload);
 
-    private void Publish(string name, ParamBag payload) =>
-        _services.Events.Publish(new DialogEvent(name, payload, Context.EventContext));
+    private void Publish(string name, ParamBag payload)
+    {
+        try
+        {
+            _services.Events.Publish(new DialogEvent(name, payload, Context.EventContext));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ReportListenerError(ex);
+        }
+    }
+
+    private void ReportListenerError(Exception ex)
+    {
+        try
+        {
+            if (_services.OnListenerError is { } report) report(ex);
+            else System.Diagnostics.Trace.TraceError("DialogKit event listener failed: " + ex);
+        }
+        catch (Exception)
+        {
+            // A faulty error sink must not break the session either.
+        }
+    }
 
     /// <inheritdoc />
     public Task<DialogStep> StartAsync(string? nodeId = null, CancellationToken ct = default)
@@ -124,7 +146,7 @@ public sealed class DialogSession : IDialogSession, ITranscriptWriter, IStepHost
     {
         if (_current is null) throw new InvalidOperationException("The session has not been started.");
         return new DialogSnapshot(SessionId, PlayerId, _graph.Id, _character?.Id, _finished ? null : _current.NodeId,
-            _locale, _transcript.ToArray(), _generatedText);
+            _locale, _transcript.ToArray(), _generatedText, _finished ? (_current as EndStep)?.Outcome : null);
     }
 
     /// <summary>Rebuilds a session at the snapshot's step without publishing events, applying effects or calling the AI.</summary>
@@ -141,7 +163,7 @@ public sealed class DialogSession : IDialogSession, ITranscriptWriter, IStepHost
         if (snapshot.NodeId is null)
         {
             _finished = true;
-            _current = new EndStep(null, null);
+            _current = new EndStep(null, snapshot.Outcome);
             return;
         }
         _nodeId = snapshot.NodeId;

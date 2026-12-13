@@ -117,4 +117,34 @@ public class CsvLocalizationTests
         Assert.Empty(read.Locales);
         Assert.Empty(read.Keys);
     }
+
+    [Theory]
+    [InlineData("=SUM(A1)")]
+    [InlineData("+1")]
+    [InlineData("-2")]
+    [InlineData("@cmd")]
+    [InlineData("\tx")]
+    [InlineData("\rx")]
+    [InlineData("'=x")]
+    [InlineData("''@x")]
+    [InlineData("'plain")]
+    [InlineData("it's")]
+    [InlineData("a=b")]
+    public void FormulaLikeCells_AreGuardedAndRoundTripLosslessly(string text)
+    {
+        var table = Table(new[] { "en" }, ("k", new[] { text }));
+        var csv = CsvLocalizationWriter.Write(table);
+        var first = CsvCodec_FirstDataCell(csv);
+        if ("=+-@\t\r".Contains(text[0])) Assert.StartsWith("'", first);
+        Assert.Equal(text, CsvLocalizationReader.Read(csv).Find("en", "k"));
+    }
+
+    private static string CsvCodec_FirstDataCell(string csv) => csv.Split('\n')[1].Split(',')[1].Trim('"');
+
+    [Fact]
+    public void DuplicateLocaleColumnThrowsNamingIt()
+    {
+        var e = Assert.Throws<DialogKit.Core.DialogException>(() => CsvLocalizationReader.Read("keys,en,de,en\na,1,2,3\n"));
+        Assert.Contains("'en'", e.Message);
+    }
 }

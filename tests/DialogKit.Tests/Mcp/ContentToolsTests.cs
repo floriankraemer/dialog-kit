@@ -98,14 +98,43 @@ public class ContentToolsTests
     }
 
     [Fact]
-    public void UpsertDialogValidatesAndReportsIssues()
+    public void UpsertDialogWithValidationErrorsWritesNothingAndReportsIssues()
+    {
+        var ws = McpKit.Workspace();
+        var msg = McpKit.Fail(McpKit.Host(ws), "dialog_upsert_dialog",
+            "{\"dialog\":{\"id\":\"d\",\"entry\":\"a\",\"nodes\":[{\"id\":\"a\",\"type\":\"line\",\"text\":\"Hi\",\"next\":\"ghost\"}]}}");
+        Assert.Contains("dangling_target", msg);
+        Assert.Contains("nothing was written", msg);
+        Assert.Null(ws.Read(ContentKind.Graph, "d"));
+    }
+
+    [Fact]
+    public void UpsertDialogWithOnlyWarningsWritesAndReturnsThem()
     {
         var ws = McpKit.Workspace();
         var data = McpKit.Ok(McpKit.Host(ws), "dialog_upsert_dialog",
-            "{\"dialog\":{\"id\":\"d\",\"entry\":\"a\",\"nodes\":[{\"id\":\"a\",\"type\":\"line\",\"text\":\"Hi\",\"next\":\"ghost\"}]}}");
-        Assert.True((bool)data["created"]!);
+            "{\"dialog\":{\"id\":\"d\",\"entry\":\"a\",\"nodes\":[{\"id\":\"a\",\"type\":\"end\"},{\"id\":\"lost\",\"type\":\"end\"}]}}");
         Assert.True((int)data["issue_count"]! >= 1);
         Assert.NotNull(ws.Read(ContentKind.Graph, "d"));
+    }
+
+    [Fact]
+    public void UpsertAndDeleteRefuseWhenEditorHasUnsavedChanges_ButWriteWhenClean()
+    {
+        var ws = McpKit.Workspace();
+        var editor = new FakeEditorSurface();
+        var live = new DialogKit.Authoring.GraphEditor(McpKit.ReadGraph(ws, "g1"));
+        editor.Open_["g1"] = live;
+        var host = McpKit.Host(ws, editor);
+        var json = McpKit.Serializer.Write(McpKit.ReadGraph(ws, "g1"));
+
+        McpKit.Ok(host, "dialog_upsert_dialog", "{\"dialog\":" + json + "}"); // clean: allowed
+        Assert.Contains("g1", editor.Refreshed);
+
+        live.AddNode("end", "extra"); // now dirty
+        Assert.Contains("unsaved changes", McpKit.Fail(host, "dialog_upsert_dialog", "{\"dialog\":" + json + "}"));
+        Assert.Contains("unsaved changes", McpKit.Fail(host, "dialog_delete_content", "{\"kind\":\"dialog\",\"id\":\"g1\"}"));
+        Assert.NotNull(ws.Read(ContentKind.Graph, "g1"));
     }
 
     [Fact]
