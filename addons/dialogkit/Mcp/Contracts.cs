@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
+using DialogKit.Authoring;
 using DialogKit.Core;
 using DialogKit.Serialization;
 
@@ -16,12 +17,25 @@ public interface IDialogWorkspace
     string? Read(ContentKind kind, string id);
     void Write(ContentKind kind, string id, string json);
     bool Delete(ContentKind kind, string id);
+    /// <summary>
+    /// Reads an auxiliary file (e.g. <c>i18n/dialog.csv</c>) below the content root, or null when missing.
+    /// Implementations allow only relative paths made of valid ids and the extensions .csv and .json.
+    /// </summary>
+    string? ReadFile(string relativePath);
+    void WriteFile(string relativePath, string text);
 }
 
 /// <summary>Optional live link to an open graph editor so AI edits show up immediately.</summary>
 public interface IDialogEditorSurface
 {
     string? OpenGraphId { get; }
+    /// <summary>
+    /// The live editor document of <paramref name="graphId"/> if it is open, else null. Tools apply graph edits
+    /// through it so they appear immediately and are undoable in the editor.
+    /// </summary>
+    GraphEditor? GetOpenEditor(string graphId);
+    /// <summary>Writes the open document of <paramref name="graphId"/> to the workspace.</summary>
+    void Save(string graphId);
     void Open(string graphId);
     void FocusNode(string nodeId);
     /// <summary>Reloads <paramref name="graphId"/> from the workspace after a tool changed it.</summary>

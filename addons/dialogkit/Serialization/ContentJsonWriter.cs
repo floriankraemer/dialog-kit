@@ -66,7 +66,7 @@ internal static class ContentJsonWriter
         return o;
     }
 
-    private static JsonObject Node(DialogNode n)
+    internal static JsonObject Node(DialogNode n)
     {
         var o = new JsonObject { ["id"] = n.Id, ["type"] = n.Kind };
         switch (n)
@@ -116,7 +116,7 @@ internal static class ContentJsonWriter
         return o;
     }
 
-    private static JsonObject Option(DialogOption x)
+    internal static JsonObject Option(DialogOption x)
     {
         var o = new JsonObject { ["id"] = x.Id, ["text"] = Text(x.Text) };
         if (x.Condition is not null) o["if"] = Condition(x.Condition);
@@ -129,7 +129,7 @@ internal static class ContentJsonWriter
         return o;
     }
 
-    private static JsonNode Condition(ConditionExpr c) => c switch
+    internal static JsonNode Condition(ConditionExpr c) => c switch
     {
         AllCondition a => new JsonObject { ["all"] = new JsonArray(a.Items.Select(Condition).ToArray()) },
         AnyCondition a => new JsonObject { ["any"] = new JsonArray(a.Items.Select(Condition).ToArray()) },
@@ -144,13 +144,13 @@ internal static class ContentJsonWriter
         return o;
     }
 
-    private static void PutEffects(JsonObject o, IReadOnlyList<EffectDef> effects)
+    internal static void PutEffects(JsonObject o, IReadOnlyList<EffectDef> effects)
     {
         if (effects.Count == 0) return;
         o["effects"] = new JsonArray(effects.Select(e => (JsonNode?)WithParams(new JsonObject { ["type"] = e.Type }, e.Params, "params")).ToArray());
     }
 
-    private static void PutEvents(JsonObject o, IReadOnlyList<EventDef> events)
+    internal static void PutEvents(JsonObject o, IReadOnlyList<EventDef> events)
     {
         if (events.Count == 0) return;
         o["events"] = new JsonArray(events.Select(e => (JsonNode?)WithParams(new JsonObject { ["name"] = e.Name }, e.Payload, "payload")).ToArray());

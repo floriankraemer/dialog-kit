@@ -102,7 +102,7 @@ internal static class ContentJsonReader
         return new LocalizedText(o.OptString("key") ?? "", o.OptString("text") ?? "");
     }
 
-    private static DialogNode Node(JsonNodeReader r)
+    internal static DialogNode Node(JsonNodeReader r)
     {
         var id = r.String("id");
         var type = r.String("type");
@@ -146,7 +146,7 @@ internal static class ContentJsonReader
         }
     }
 
-    private static DialogOption Option(JsonNodeReader r)
+    internal static DialogOption Option(JsonNodeReader r)
     {
         var visibility = r.OptString("visibility") ?? "hide";
         return new DialogOption
@@ -174,7 +174,7 @@ internal static class ContentJsonReader
         return new BranchRoute(Condition(r.Raw("if"), r.ChildPath("if")), r.String("to"));
     }
 
-    private static ConditionExpr Condition(JsonNode? node, string path)
+    internal static ConditionExpr Condition(JsonNode? node, string path)
     {
         var r = JsonNodeReader.Of(node, path);
         if (r.Has("all")) return new AllCondition(ConditionList(r, "all"));
@@ -187,14 +187,14 @@ internal static class ContentJsonReader
     private static IReadOnlyList<ConditionExpr> ConditionList(JsonNodeReader r, string key) =>
         r.Array(key).Select(e => Condition(e.Node, e.Path)).ToList();
 
-    private static IReadOnlyList<EffectDef> Effects(JsonNodeReader r) =>
+    internal static IReadOnlyList<EffectDef> Effects(JsonNodeReader r) =>
         r.Array("effects").Select(e =>
         {
             var o = JsonNodeReader.Of(e.Node, e.Path);
             return new EffectDef(o.String("type"), ParamBagJson.FromJson(o.Raw("params"), o.ChildPath("params")));
         }).ToList();
 
-    private static IReadOnlyList<EventDef> Events(JsonNodeReader r) =>
+    internal static IReadOnlyList<EventDef> Events(JsonNodeReader r) =>
         r.Array("events").Select(e =>
         {
             var o = JsonNodeReader.Of(e.Node, e.Path);
