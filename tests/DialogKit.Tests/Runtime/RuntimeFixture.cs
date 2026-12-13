@@ -14,8 +14,8 @@ internal sealed class RuntimeFixture : IDisposable
     public const string Player = "p1";
 
     public DialogDatabase Db { get; } = new();
-    public DialogServices Services { get; }
-    public DialogEngine Engine { get; }
+    public DialogServices Services { get; private set; }
+    public DialogEngine Engine { get; private set; }
     public EventLog Log { get; }
     public InMemoryQuestService Quests => (InMemoryQuestService)Services.Quests;
     public InMemoryVisitHistory Visits => (InMemoryVisitHistory)Services.Visits;
@@ -30,6 +30,15 @@ internal sealed class RuntimeFixture : IDisposable
         Services = aiTimeout is { } t ? baseServices with { AiTimeout = t } : baseServices;
         Engine = new DialogEngine(Services);
         Log = new EventLog(Services.Events);
+    }
+
+    /// <summary>Swaps the services (same stores and bus) and rebuilds the engine.</summary>
+    public RuntimeFixture WithServices(DialogServices services)
+    {
+        Engine.Dispose();
+        Services = services;
+        Engine = new DialogEngine(services);
+        return this;
     }
 
     public IDialogSession Session(string graphId = "main", string locale = "en") => Engine.CreateSession(Player, graphId, locale);

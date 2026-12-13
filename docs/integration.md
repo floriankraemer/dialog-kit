@@ -13,6 +13,7 @@ This page walks through connecting DialogKit to your game's systems. Examples us
 | `IVariableStore` | Persists flags and numbers | `InMemoryVariableStore` |
 | `IVisitHistory` | Remembers visited nodes and chosen options | `InMemoryVisitHistory` |
 | `ILocalizer` | Translates `LocalizedText` | `PassThroughLocalizer` (authored text). Use `InMemoryLocalizer` or `GodotLocalizer` for translations |
+| `ITextArgumentsProvider` (list `DialogServices.TextArguments`) | Supplies values for `{name}` placeholders in dialog text (player name, gold ...), see [localization](localization.md#placeholders) | `{character}`, `{player}` and dialog variables |
 | `IDialogAiProvider` | Optional AI backend, wrapped in an `ILineSynthesizer` | None (AI lines use their fallbacks) |
 
 The content (`IDialogContentProvider`, normally a `DialogDatabase`), the handler registry, the event bus (`DialogEventBus`) and the random source (`SystemRandomSource`) also come from the factory. Pass your own `IRandomSource` for reproducible runs.

@@ -23,6 +23,8 @@ public sealed record DialogServices
     public TimeSpan AiTimeout { get; init; } = TimeSpan.FromSeconds(15);
     /// <summary>Receives exceptions thrown by event listeners (they never affect the session). Null = <see cref="System.Diagnostics.Trace.TraceError(string)"/>.</summary>
     public Action<Exception>? OnListenerError { get; init; }
+    /// <summary>Game-specific placeholder values, applied after <see cref="DefaultTextArguments"/> (later providers win).</summary>
+    public IReadOnlyList<ITextArgumentsProvider> TextArguments { get; init; } = Array.Empty<ITextArgumentsProvider>();
 }
 
 /// <summary>Everything a handler may look at while a dialog runs.</summary>
