@@ -13,6 +13,7 @@
     <Compile Include="../../addons/dialogkit/Serialization/**/*.cs" Link="Addon/Serialization/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../addons/dialogkit/Localization/**/*.cs" Link="Addon/Localization/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../addons/dialogkit/Ai/**/*.cs" Link="Addon/Ai/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Authoring/**/*.cs" Link="Addon/Authoring/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../addons/dialogkit/Mcp/**/*.cs" Link="Addon/Mcp/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

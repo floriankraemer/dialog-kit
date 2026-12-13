@@ -9,7 +9,7 @@ namespace DialogKit.Tests.Guards;
 /// <summary>Architecture rules enforced as tests: pure layers stay Godot-free and nothing names a specific game.</summary>
 public class LayerGuardTests
 {
-    private static readonly string[] PureLayers = { "Core", "Serialization", "Localization", "Ai", "Mcp" };
+    private static readonly string[] PureLayers = { "Core", "Serialization", "Localization", "Ai", "Authoring", "Mcp" };
 
     internal static string RepoRoot()
     {

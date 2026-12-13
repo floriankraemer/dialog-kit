@@ -3,8 +3,8 @@
 DialogKit is a game-agnostic NPC dialog toolkit for Godot 4 (C#). It must work for any game.
 
 ## Architecture
-- Layers depend one way: `Core` <- `Serialization` / `Localization` / `Ai` <- `Mcp` <- `Godot` <- `Editor`.
-- `addons/dialogkit/{Core,Serialization,Localization,Ai,Mcp}` are **pure C#**: no `using Godot`. They are compiled into
+- Layers depend one way: `Core` <- `Serialization` / `Localization` / `Ai` <- `Authoring` <- `Mcp` <- `Godot` <- `Editor`.
+- `addons/dialogkit/{Core,Serialization,Localization,Ai,Authoring,Mcp}` are **pure C#**: no `using Godot`. They are compiled into
   the xUnit project and the stdio MCP server. Enforced by `tests/DialogKit.Tests/Guards/LayerGuardTests.cs`.
 - No reference to any specific game anywhere (code, docs, demo). Enforced by the same guard test.
 - Contracts live in `Core/Model`, `Core/Ports.cs`, `Core/Extensions.cs`, `Core/Runtime/Contracts.cs`, `Core/Validation.cs`,
