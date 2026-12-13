@@ -30,6 +30,8 @@ If an author gives no key, the tools fill in the key from the scheme when saving
 2. Export a CSV in Godot's translation format: the first column is the key, then one column per locale. Use the editor's export command or the MCP tool `dialog_export_localization`.
 3. Send the CSV to translators. They fill the locale columns and leave keys alone.
 4. Import the CSV into the Godot project. Godot turns it into translation resources.
+
+Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe when written, so spreadsheets do not run them as formulas. The reader removes that apostrophe again; texts round-trip unchanged. A CSV header that lists a locale twice is rejected.
 5. Set the locale in the game. `GodotLocalizer` reads from `TranslationServer`. Outside Godot, load the same data into `InMemoryLocalizer`.
 6. Check for gaps with `dialog_missing_translations`, or with `DialogValidator` and `ValidationOptions.Locales`.
 

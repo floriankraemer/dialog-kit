@@ -62,7 +62,11 @@ internal static class AiHttp
         throw new DialogAiException($"{provider} API error {status}: {Scrub(detail, secret)}", status);
     }
 
-    public static async IAsyncEnumerable<string> ReadLinesAsync(HttpResponseMessage response, [EnumeratorCancellation] CancellationToken ct)
+    /// <summary>
+    /// Streams the response body line by line. Every read must finish within <paramref name="idleTimeout"/>
+    /// (a stalled stream throws <see cref="DialogAiException"/>).
+    /// </summary>
+    public static async IAsyncEnumerable<string> ReadLinesAsync(HttpResponseMessage response, TimeSpan idleTimeout, [EnumeratorCancellation] CancellationToken ct)
     {
         using (response)
         {
@@ -70,7 +74,19 @@ internal static class AiHttp
             using var reader = new StreamReader(stream, Encoding.UTF8);
             while (true)
             {
-                var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+                string? line;
+                using (var idle = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    idle.CancelAfter(idleTimeout);
+                    try
+                    {
+                        line = await reader.ReadLineAsync(idle.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                    {
+                        throw new DialogAiException($"The AI response timed out: no data for {idleTimeout.TotalSeconds:0.#}s.");
+                    }
+                }
                 if (line == null) yield break;
                 yield return line;
             }
