@@ -67,8 +67,27 @@ internal static class CsvCodec
         return rows.FindAll(r => !(r.Count == 1 && r[0].Length == 0));
     }
 
-    /// <summary>Formats one row. Fields are quoted only when they contain a comma, quote or line break.</summary>
-    public static string FormatRow(IEnumerable<string> fields) => string.Join(",", fields.Select(Escape));
+    /// <summary>
+    /// Formats one row. Fields are quoted only when they contain a comma, quote or line break. Fields a spreadsheet
+    /// would take for a formula (first character <c>= + - @</c>, tab or CR) get a leading apostrophe; <see cref="Unprotect"/> reverses it.
+    /// </summary>
+    public static string FormatRow(IEnumerable<string> fields) => string.Join(",", fields.Select(f => Escape(Protect(f))));
+
+    private static bool IsFormulaStart(char c) => c is '=' or '+' or '-' or '@' or '\t' or '\r';
+
+    private static bool NeedsGuard(string field)
+    {
+        var i = 0;
+        while (i < field.Length && field[i] == '\'') i++;
+        return i < field.Length && IsFormulaStart(field[i]);
+    }
+
+    /// <summary>Adds the formula guard apostrophe when <paramref name="field"/> (ignoring leading apostrophes) starts like a formula.</summary>
+    public static string Protect(string field) => NeedsGuard(field) ? "'" + field : field;
+
+    /// <summary>Removes one guard apostrophe added by <see cref="Protect"/>; other text is returned unchanged.</summary>
+    public static string Unprotect(string field) =>
+        field.Length > 1 && field[0] == '\'' && NeedsGuard(field[1..]) ? field[1..] : field;
 
     private static string Escape(string field) =>
         field.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0 ? "\"" + field.Replace("\"", "\"\"") + "\"" : field;
