@@ -7,3 +7,4 @@ bin/
 .vs/
 .idea/
 TestResults/
+*.translation
