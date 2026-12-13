@@ -4,50 +4,116 @@ All player-visible text is a `LocalizedText(Key, Fallback)`. The key identifies 
 
 ## Key scheme
 
-| Text | Key |
-| --- | --- |
-| Line, option, prompt or AI fallback of a dialog node | `dlg.{graph}.{node}` |
-| An option inside a choice node | `dlg.{graph}.{node}.{option}` |
-| Character name | `chr.{id}.name` |
-| Faction name | `fac.{id}.name` |
+`LocalizationKeys` builds the keys from ids.
 
-Example keys for the village content:
+| Text | Key | Builder |
+| --- | --- | --- |
+| Line text, or the fallback of an AI line | `dlg.{graph}.{node}` | `LocalizationKeys.Line` |
+| Prompt of a choice node | `dlg.{graph}.{node}.prompt` | `LocalizationKeys.Prompt` |
+| Text of a choice option | `dlg.{graph}.{node}.{option}` | `LocalizationKeys.Option` |
+| Disabled reason of an option | `dlg.{graph}.{node}.{option}.disabled` | `LocalizationKeys.OptionDisabled` |
+| Character name | `chr.{id}.name` | `LocalizationKeys.Character` |
+| Faction name | `fac.{id}.name` | `LocalizationKeys.Faction` |
+
+Example keys from the demo content:
 
 ```
-dlg.merchant_intro.greet
-dlg.merchant_intro.menu.ask_caravan
-chr.merchant.name
-fac.thieves_guild.name
+dlg.mara_main.greet
+dlg.mara_main.menu
+dlg.mara_main.menu.browse
+chr.mara_trader.name
+fac.lantern_guild.name
 ```
 
 Keys are derived from ids, so renaming a node or option changes its key and orphans its translations. Rename ids deliberately.
 
-If an author gives no key, the tools fill in the key from the scheme when saving or exporting.
+`LocalizationKeyAssigner.Assign` fills in keys for texts that have none. It changes only texts with an empty key and a non-empty fallback, keeps existing keys, and returns a new graph, character or faction. The MCP tool `dialog_export_localization` runs it before it exports, and the editor can fill a key from the scheme in the node form.
+
+The toolkit has a few texts of its own, with keys under `dialogkit.`. See [Built-in translations](#built-in-translations).
 
 ## Workflow
 
 1. Author in the source language. The fallback holds this text.
-2. Export a CSV in Godot's translation format: the first column is the key, then one column per locale. Use the editor's export command or the MCP tool `dialog_export_localization`.
+2. Export a CSV in Godot's translation format: the first column is `keys`, then one column per locale. Use `dialog_export_localization` (see [mcp.md](mcp.md)), or call the classes yourself: `LocalizationEntryCollector.Collect` gathers the keyed texts, `LocalizationExporter.Merge` merges them into a `LocalizationTable`, and `CsvLocalizationWriter.Write` produces the CSV text.
 3. Send the CSV to translators. They fill the locale columns and leave keys alone.
-4. Import the CSV into the Godot project. Godot turns it into translation resources.
-5. Set the locale in the game. `GodotLocalizer` reads from `TranslationServer`. Outside Godot, load the same data into `InMemoryLocalizer`.
-6. Check for gaps with `dialog_missing_translations`, or with `DialogValidator` and `ValidationOptions.Locales`.
+4. Load the translations in the game (see below).
+5. Pass the session `locale` when you create a session.
+6. Check for gaps with `dialog_missing_translations`, or with `DialogValidator` and `ValidationOptions`.
 
-Re-export after content changes. New keys are added, existing translations are kept, and keys that no longer exist are listed so you can drop them.
+Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe when `CsvLocalizationWriter` writes them, so spreadsheets do not run them as formulas. `CsvLocalizationReader` removes that apostrophe again, so texts round-trip unchanged. A CSV header that lists a locale twice is rejected with a `DialogException`.
+
+Re-export after content changes. `LocalizationExporter.Merge` adds new keys, overwrites the source-locale column with the current authored text, keeps all other translations, and keeps keys that no longer exist in the source. It lists them as `Obsolete` so you can drop them by hand. Nothing is deleted for you. If one key has different source texts in two places, the collector reports a conflict (`LocalizationCollection.Conflicts`) and the first text wins.
+
+## Localizers
+
+`ILocalizer.Translate(text, locale, args)` is what the runtime calls. Two implementations ship:
+
+| Class | Layer | Source of translations |
+| --- | --- | --- |
+| `InMemoryLocalizer` | `Localization`, pure C# | A `LocalizationTable`, read with `CsvLocalizationReader.Read(csvText)` |
+| `GodotLocalizer` | `Godot` | Godot's `TranslationServer` (or one of its translation domains) |
+| `PassThroughLocalizer` | `Core` | None. Returns the authored fallback. The default of `DialogServicesFactory.CreateInMemory` |
+
+`InMemoryLocalizer` looks up the locale given (`de_AT`), then its base locales (`de`), then uses the fallback. An empty translation counts as missing. It does not depend on the current locale of the process, so it behaves the same in the editor, in headless tests and in an exported game. The demo uses it:
+
+```csharp
+var table = CsvLocalizationReader.Read(FileAccess.GetFileAsString("res://demo/i18n/dialog.csv"));
+var localizer = new InMemoryLocalizer(table);
+var services = DialogServicesFactory.CreateInMemory(load.Database, localizer);
+```
+
+`GodotLocalizer` reads the translations that Godot imported from your CSV files (Project Settings > Localization > Translations). It also looks up by the locale you ask for, not the server's current locale. A missing or empty translation, or a translation equal to the key, falls back to the authored text. Use it when your game already manages translations through Godot, and pass `new GodotLocalizer()` to `DialogServicesFactory.CreateInMemory` or to your own `DialogServices`.
+
+`DialogRunner.StartDialog` and `StartForCharacter` take an optional locale. When it is empty, the runner uses `TranslationServer.GetLocale()`.
+
+## Built-in translations
+
+The toolkit itself emits a few texts. `addons/dialogkit/i18n/dialogkit.csv` has them in English (`en`) and German (`de`):
+
+| Key | English | Where it appears |
+| --- | --- | --- |
+| `dialogkit.tier.hostile` | Hostile | Standing tier names (`StandingTiers.Default`), shown by your UI and put into the AI prompt |
+| `dialogkit.tier.unfriendly` | Unfriendly | |
+| `dialogkit.tier.neutral` | Neutral | |
+| `dialogkit.tier.friendly` | Friendly | |
+| `dialogkit.tier.honored` | Honored | |
+| `dialogkit.tier.exalted` | Exalted | |
+| `dialogkit.speaker.player` | You | `speakerName` of `DialogRunner.LineShown` for the speaker id `player` |
+| `dialogkit.speaker.narrator` | Narrator | `speakerName` for the speaker id `narrator` |
+
+Without this file the runtime still works: the tier names fall back to their English text and the player speaker name to "You". The narrator name has an empty fallback, so it is an empty string until a translation exists. If you add this file, the narrator name becomes "Narrator" or "Erzähler"; edit the cell to change that.
+
+To use the texts, do one of these:
+
+- In Godot, add `dialogkit.csv` under Project Settings > Localization > Translations, next to your own CSV files. Godot imports it like any other translation CSV.
+- With `InMemoryLocalizer`, there is one table per localizer, so copy the rows of `dialogkit.csv` into your own translation CSV (same `keys,en,de` header, one row per key). Later exports with `dialog_export_localization` keep them and list them under `obsolete`, because no dialog uses those keys. That is expected.
+
+For another language, add a column with the locale code and translate the cells. If you replace the tiers with your own `StandingTier` list, give them keys of your own and add them to your CSV.
+
+`tests/DialogKit.Tests/Localization/BuiltinTranslationsTests.cs` checks that every tier of `StandingTiers.Default` has English and German text in this file.
 
 ## Placeholders
 
-`ILocalizer.Translate` replaces `{name}` placeholders from the `args` dictionary. Write `Welcome back, {player}.` in the fallback and keep the same placeholder in every translation.
+`ILocalizer.Translate` replaces `{name}` placeholders from its `args` dictionary. Write `Welcome back, {player}.` in the fallback and keep the same placeholder in every translation. A placeholder with no matching argument stays as written.
+
+The session translates its lines, prompts and option texts without arguments, so placeholders in dialog text are not filled in by the runtime. Use them in texts that your own code translates through `ILocalizer`.
 
 ## Missing translation checks
 
-`ValidationOptions.Locales` lists the locales to check. For each, the validator reports a warning with code and node or option id for every key the `ILocalizer` does not know (`HasKey`). MCP's `dialog_missing_translations` returns the same data as a list for one or more locales. Add this check to CI for release builds.
+`ValidationOptions` has `Locales` (the locales to check) and `Localizer`. `DialogValidator` reports a `missing_translation` warning, with graph, node and option ids, for every keyed text that `Localizer.HasKey(key, locale)` does not know. It reports nothing when `Localizer` is null. A text with a fallback and no key gets the info issue `missing_key`.
+
+```csharp
+var issues = new DialogValidator().ValidateAll(db, registry,
+    new ValidationOptions { Locales = new[] { "en", "de" }, Localizer = localizer });
+```
+
+`dialog_missing_translations` returns the same kind of data for one or more locales, read from the CSV in the content root. `MissingTranslations.Find(entries, localizer, locales)` is the class behind such checks. Add one of them to CI for release builds.
 
 ## AI locale
 
-The session `locale` is also the language the AI should answer in. `PersonaPromptBuilder` tells the model to write in that locale. The authored `Fallback` is used when AI is off, so translate the fallback keys like any other text.
+The session `locale` is also the language the AI should answer in. `PersonaPromptBuilder` writes `Reply in German (locale "de")` for known language codes and names the raw locale code for others. The authored `Fallback` is used when AI is off, so translate the fallback keys like any other text.
 
-AI-generated lines have no key and no translation table entry. They are generated per call in the requested locale. Quality varies across locales and models, so check the languages you ship. Standing tier names in the prompt come from `StandingTier.Name` translated for the locale.
+AI-generated lines have no key and no translation table entry. They are generated per call in the requested locale. Quality varies across locales and models, so check the languages you ship. The character name, faction name and standing tier name in the prompt are translated through the session's `ILocalizer`, so the built-in tier texts above also reach the AI.
 
 ## Tips
 
