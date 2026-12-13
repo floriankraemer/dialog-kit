@@ -40,14 +40,44 @@ public sealed class McpStdioServer
     /// <summary>Serves requests until the input ends.</summary>
     public void Run()
     {
-        while (_input.ReadLine() is { } line)
+        while (ReadBoundedLine(out var tooLong) is { } line)
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            if (Handle(line) is not { } reply) continue;
+            var reply = tooLong
+                ? Error(null, InvalidRequest, $"Invalid request: the line is longer than {BridgeDispatcher.MaxLineLength} characters.")
+                : string.IsNullOrWhiteSpace(line) ? null : Handle(line);
+            if (reply is null) continue;
             _output.Write(reply.ToJsonString());
             _output.Write('\n');
             _output.Flush();
         }
+    }
+
+    /// <summary>
+    /// Reads up to the next newline but keeps at most <see cref="BridgeDispatcher.MaxLineLength"/> characters;
+    /// the rest of an oversize line is skipped. Returns null at the end of input.
+    /// </summary>
+    private string? ReadBoundedLine(out bool tooLong)
+    {
+        tooLong = false;
+        var sb = new System.Text.StringBuilder();
+        var sawAny = false;
+        int c;
+        while ((c = _input.Read()) >= 0)
+        {
+            sawAny = true;
+            if (c == '\n') break;
+            if (tooLong) continue;
+            if (sb.Length >= BridgeDispatcher.MaxLineLength)
+            {
+                tooLong = true;
+                sb.Clear();
+                continue;
+            }
+            sb.Append((char)c);
+        }
+        if (!sawAny) return null;
+        if (!tooLong && sb.Length > 0 && sb[^1] == '\r') sb.Length--;
+        return sb.ToString();
     }
 
     private JsonObject? Handle(string line)

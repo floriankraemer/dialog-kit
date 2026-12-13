@@ -177,3 +177,26 @@ public class McpStdioServerTests
         Assert.True((bool)replies[4]["result"]!["isError"]!);
     }
 }
+
+public class McpStdioServerLineCapTests
+{
+    private sealed class NoBackend : IMcpBackend
+    {
+        public JsonArray ListTools() => new();
+        public ToolResult CallTool(string name, JsonObject? arguments) => ToolResult.Error("n/a");
+    }
+
+    [Fact]
+    public void OversizeLineGetsInvalidRequestAndTheNextLineIsStillServed()
+    {
+        var big = new string('x', BridgeDispatcher.MaxLineLength + 10);
+        var input = big + "\n{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"ping\"}\n";
+        var output = new StringWriter();
+        new McpStdioServer(new StringReader(input), output, new NoBackend()).Run();
+        var replies = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => (JsonObject)JsonNode.Parse(l)!).ToList();
+        Assert.Equal(2, replies.Count);
+        Assert.Equal(-32600, (int)replies[0]["error"]!["code"]!);
+        Assert.Equal(7, (int)replies[1]["id"]!);
+        Assert.NotNull(replies[1]["result"]);
+    }
+}
