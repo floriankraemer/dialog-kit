@@ -1,6 +1,6 @@
 # Extending DialogKit
 
-You add behavior by writing handlers and grouping them in an `IDialogExtension`. The engine, editor and MCP layer pick them up from the registry. You do not change DialogKit itself.
+You add behavior by writing handlers and grouping them in an `IDialogExtension`. The engine, the validator and the MCP tools read them from the registry you build. You do not change DialogKit itself. The editor plugin does not load extensions yet; see below.
 
 All examples use a fictional village game with a merchant, a guard captain and a thieves' guild faction. `IInventory` is a game interface the example extension receives in its constructor. It is not part of DialogKit.
 
@@ -9,10 +9,10 @@ All examples use a fictional village game with a merchant, a guard captain and a
 Every handler implements `IHandlerInfo`:
 
 - `Type`: the id used in content, for example `has_item`. Use `snake_case` and keep it unique. Prefix with your game name if you ship the extension to others.
-- `Description`: one sentence. The editor shows it as a tooltip and MCP returns it from `dialog_list_condition_types` and friends.
+- `Description`: one sentence. The editor shows it as a note under the handler form, and MCP returns it from `dialog_list_condition_types` and friends.
 - `Schema`: a `ParamSchema` listing the parameters.
 
-Handlers receive a `ParamBag` and a `DialogContext`. The context gives access to `PlayerId`, the current `Character`, `Graph`, `Locale` and all `DialogServices` (standing, quests, variables, visits, events, random).
+Handlers receive a `ParamBag` and a `DialogContext`. The context gives access to `SessionId`, `PlayerId`, the current `Character`, `Graph`, `NodeId`, `Locale`, the `Transcript` so far and all `DialogServices` (`Standing`, `Quests`, `Variables`, `Visits`, `Events`, `Random`, `Localizer`, `Content`).
 
 Handlers should be quick and free of side effects, except effects, which exist for them. Do not throw for ordinary "no" answers. Return false.
 
@@ -138,9 +138,27 @@ public sealed class VillageExtension : IDialogExtension
 }
 ```
 
-Register extensions when you build the handler registry, before you create the engine. Where that happens depends on your setup. In plain C#, pass the extension to the registry builder in `Core/Registry`. In Godot, add it in the autoload that creates `DialogServices`, and the editor plugin discovers extensions the same way so the inspector and validator know your types. See [integration.md](integration.md).
+Register extensions on a `DialogExtensionRegistry` before you create the engine. Start from `CreateWithBuiltins()`, which already holds the built-in handlers, and add yours with `Use`. Each extension id may be registered once, and each handler type once per kind (condition, effect, node), or `Use` throws a `DialogException`.
 
-An extension can also add MCP tools by implementing `IDialogMcpToolContributor`:
+```csharp
+var registry = DialogExtensionRegistry.CreateWithBuiltins()
+    .Use(new VillageExtension(inventory));
+
+var services = DialogServicesFactory.CreateInMemory(load.Database, localizer, synthesizer, registry);
+using var engine = new DialogEngine(services);   // subscribes the extension's event listeners to services.Events
+```
+
+If you build `DialogServices` yourself, set its `Registry` property to the same object. The engine subscribes the registry's event listeners in its constructor and removes them in `Dispose`.
+
+Use the same registry wherever you validate content, so your handler types are known:
+
+```csharp
+var issues = new DialogValidator().ValidateAll(load.Database, registry);
+```
+
+The Godot editor plugin does not load extensions yet. `DialogKitPlugin` creates its registry with `DialogExtensionRegistry.CreateWithBuiltins()` and nothing else, and the stdio MCP server (`LocalBackend`) does the same. In the editor, content that uses a custom condition, effect or node type is reported as `unknown_condition`, `unknown_effect` or `unknown_node_handler`, and the inspector has no schema for it. The runtime is not affected: the game's own registry knows the types. Validate your content in a test or in the game with your own registry, as shown above. The runtime bridge `DialogMcpRuntimeBridge` takes the registry of the engine you give it, so it does know your handlers.
+
+An extension can also contribute MCP tools by implementing `IDialogMcpToolContributor` next to `IDialogExtension`:
 
 ```csharp
 public sealed class VillageExtension : IDialogExtension, IDialogMcpToolContributor
@@ -150,15 +168,17 @@ public sealed class VillageExtension : IDialogExtension, IDialogMcpToolContribut
 }
 ```
 
-`IDialogMcpTool` needs `Name` (prefix `dialog_`), `Description`, `InputSchema` (JSON Schema object), `ReadOnly` and `Invoke`. Throw `DialogException` for user errors.
+Nothing discovers contributors automatically. You pass them to a `DialogToolHost` you create yourself: `new DialogToolHost(context, extraTools, contributors)`. The host throws a `DialogException` when two tools have the same name. The editor plugin and the stdio server build their own hosts without contributors, so such tools are only reachable through a host you run in your game or tools. See [mcp.md](mcp.md).
+
+`IDialogMcpTool` needs `Name` (prefix `dialog_`), `Description`, `InputSchema` (a JSON Schema object as `JsonObject`), `ReadOnly` and `Invoke(JsonObject arguments, DialogToolContext context)`. Throw `DialogException` for user errors.
 
 ## How ParamSchema drives forms and schemas
 
 A `ParamSchema` is a list of `ParamSpec(Name, Type, Description, Required)` with an optional `Default` and, for `ParamType.Enum`, `Choices`.
 
-- **Editor.** The inspector builds a form from the schema. `String`, `Number`, `Integer` and `Bool` become text, spin and check controls. `Enum` becomes a drop-down. The reference types (`CharacterRef`, `FactionRef`, `QuestRef`, `DialogRef`, `NodeRef`, `VariableRef`, `TierRef`) become pickers filled from content. `Any` becomes a JSON text field. Required parameters are marked, and defaults prefill new entries.
-- **Validator.** `DialogValidator` checks that required parameters exist and that reference types point at real content.
-- **MCP.** `dialog_list_condition_types`, `dialog_list_effect_types` and `dialog_list_node_types` return each handler's type, description and schema, so an AI client knows what it may write. Tool input schemas for editing nodes embed the same information.
+- **Editor.** The inspector builds a form from the schema (`ParamFormBuilder` decides the fields, `ParamForm` draws them). `Bool` becomes a check box and `Enum` a drop-down. `CharacterRef`, `FactionRef`, `DialogRef`, `NodeRef` and `TierRef` become pickers filled from the content (a text field when the list is empty). Every other type (`String`, `Number`, `Integer`, `QuestRef`, `VariableRef`, `Any`) is a text field; the text is parsed by type, and `Any` is read as JSON. Required parameters are marked, and defaults prefill new entries.
+- **Validator.** `DialogValidator` reports `missing_param` for a required parameter that is absent, and `unknown_condition`, `unknown_effect` or `unknown_node_handler` for types that nobody registered. It does not check that reference values point at real content.
+- **MCP.** `dialog_list_condition_types`, `dialog_list_effect_types` and `dialog_list_node_types` return each handler's type, description and schema, so an AI client knows what it may write.
 
 Write good descriptions. They are the documentation your content authors and AI clients see.
 

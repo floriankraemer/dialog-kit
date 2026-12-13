@@ -2,19 +2,22 @@
 
 ## Layers
 
-The addon lives in `addons/dialogkit/`. Each layer may depend only on the layers to its left in this chain: `Core` <- `Serialization` / `Localization` / `Ai` <- `Mcp` <- `Godot` <- `Editor`.
+The addon lives in `addons/dialogkit/`. Each layer may depend only on the layers to its left in this chain: `Core` <- `Serialization` / `Localization` / `Ai` <- `Authoring` <- `Mcp` <- `Godot` <- `Editor`.
 
-| Layer | Pure C# | Contents |
-| --- | --- | --- |
-| `Core` | yes | Model (`DialogGraph`, nodes, `ParamBag`), runtime (`IDialogEngine`, `IDialogSession`), conditions, effects, events, standing, ports, in-memory defaults (`Core/Memory`), handler registry (`Core/Registry`), built-in handlers (`Core/Builtins`) |
-| `Serialization` | yes | `DialogJsonSerializer`, `DialogDatabase`, `DialogContentLoader`, `DialogValidator` (System.Text.Json) |
-| `Localization` | yes | Key scheme, CSV export, `InMemoryLocalizer` |
-| `Ai` | yes | `PersonaPromptBuilder`, `AiLineSynthesizer`, `CharacterRoleplayer`, `AnthropicProvider`, `OllamaProvider`, `MockAiProvider`, `AiProviderFactory` |
-| `Mcp` | yes | Tool catalog, `DialogToolService`, `IDialogWorkspace` |
-| `Godot` | no | `DialogRunner` node, `GodotLocalizer`, `res://` content source, MCP bridge node |
-| `Editor` | no (`#if TOOLS`) | EditorPlugin, "Dialog" main-screen tab, GraphEdit editor, inspector, validator panel, preview, undo/redo. Logic sits in the pure `GraphEditorModel` |
+| Layer | Namespace | Pure C# | Contents |
+| --- | --- | --- | --- |
+| `Core` | `DialogKit.Core` | yes | Model (`DialogGraph`, nodes, `ParamBag`), runtime (`DialogEngine`, `DialogSession`, `DialogServices`, `RoleplayController`), conditions, effects, events, standing (`StandingService`, `StandingTiers`), ports (`Ports.cs`), in-memory defaults (`Core/Memory`), handler registry (`Core/Registry`), built-in handlers (`Core/Builtins`) |
+| `Serialization` | `DialogKit.Serialization` | yes | `DialogJsonSerializer`, `DialogDatabase`, `DialogContentLoader`, `IContentSource`, `DialogValidator` (System.Text.Json) |
+| `Localization` | `DialogKit.Localization` | yes | `LocalizationKeys`, `LocalizationKeyAssigner`, `LocalizationEntryCollector`, `LocalizationExporter`, CSV reader and writer, `InMemoryLocalizer`, `MissingTranslations` |
+| `Ai` | `DialogKit.Ai` | yes | `PersonaPromptBuilder`, `AiLineSynthesizer`, `CharacterRoleplayer`, `AnthropicProvider`, `OllamaProvider`, `MockAiProvider`, `AiProviderFactory` |
+| `Authoring` | `DialogKit.Authoring` | yes | The logic behind the editor: `GraphEditor` (commands, undo and redo), `NodeFactory`, `GraphLayouter`, `ParamFormBuilder`, `PreviewSimulator`, `ReferenceCatalog` |
+| `Mcp` | `DialogKit.Mcp` | yes | `DialogToolHost`, `DialogToolCatalog` and the tools, `IDialogWorkspace` with `FileSystemWorkspace` and `InMemoryWorkspace`, `McpStdioServer`, the bridge protocol (`BridgeDispatcher`, `BridgeClient`) |
+| `Godot` | `DialogKit.GodotAdapters` | no | `DialogRunner` node, `GodotLocalizer`, `GodotContentSource`, `GodotWorkspace`, `VariantConversion`, `LineBridgeServer` and the runtime bridge node `DialogMcpRuntimeBridge` (`Godot/Mcp/`) |
+| `Editor` | `DialogKit.Editor` | no (`#if TOOLS`) | `DialogKitPlugin` (EditorPlugin), the "Dialog" main-screen dock, graph view, inspector, validator panel, preview panel, editor bridge host. The controls draw and forward input; the logic sits in `Authoring` |
 
-Pure layers have no `using Godot`. They are compiled into the xUnit tests (`tests/DialogKit.Tests`) and into the stdio MCP server (`mcp-server/DialogKit.Mcp`). `LayerGuardTests` enforces the dependency direction. `demo/` holds sample content.
+Pure layers have no `using Godot`. They are compiled into the xUnit tests (`tests/DialogKit.Tests`) and into the stdio MCP server (`mcp-server/DialogKit.Mcp`). `LayerGuardTests` enforces that the pure layers stay free of Godot. `demo/` holds a sample game with content, translations and a UI.
+
+The addon also contains `i18n/dialogkit.csv`, the translations of the toolkit's own texts (see [localization.md](localization.md)).
 
 ## Component diagram
 
@@ -28,15 +31,18 @@ flowchart TB
         GE["Event subscribers"]
     end
     subgraph Editor["Editor (#if TOOLS)"]
-        EP["EditorPlugin, GraphEdit, GraphEditorModel"]
+        EP["DialogKitPlugin, GraphEdit views, editor bridge host"]
     end
     subgraph GodotL["Godot adapters"]
         DR["DialogRunner node"]
         GL["GodotLocalizer"]
-        MB["MCP bridge node"]
+        MB["DialogMcpRuntimeBridge"]
     end
     subgraph McpL["Mcp (pure)"]
-        TS["DialogToolService and tool catalog"]
+        TS["DialogToolHost and tool catalog"]
+    end
+    subgraph AuthL["Authoring (pure)"]
+        GED["GraphEditor, PreviewSimulator"]
     end
     subgraph Side["Serialization, Localization, Ai (pure)"]
         SER["DialogJsonSerializer, DialogDatabase, DialogValidator"]
@@ -51,11 +57,13 @@ flowchart TB
     end
     UI --> DR
     DR --> RT
+    EP --> GED
     EP --> TS
-    EP --> DR
     MB --> TS
+    TS --> GED
     TS --> SER
     TS --> AI
+    GED --> SER
     SER --> MODEL
     LOC --> PORTS
     AI --> PORTS
@@ -265,7 +273,7 @@ classDiagram
     ICharacterRoleplayer --> IDialogAiProvider
 ```
 
-`DialogServices` is the single bundle of dependencies. A game builds it once and shares it between sessions. `IDialogContentProvider` (not drawn) supplies characters, factions and graphs.
+`DialogServices` is the single bundle of dependencies. A game builds it once and shares it between sessions, usually with `DialogServicesFactory.CreateInMemory`. It also holds the `IDialogContentProvider` (not drawn; `DialogDatabase` implements it), the `IRandomSource`, the optional `ILineSynthesizer`, `AiTimeout` and `OnListenerError`. `DialogEngine` creates and restores sessions from it.
 
 Ports the game normally implements: `IQuestService`, `IStandingStore`, `IVariableStore`, `IVisitHistory`. The in-memory defaults are enough for tests and prototypes.
 
@@ -276,15 +284,17 @@ A session runs nodes until it reaches a Line, a Choice or an End. These produce 
 | Node | Behavior |
 | --- | --- |
 | Line | Shows text, continues to `Next` on `AdvanceAsync`. |
-| Choice | Presents options. Options whose condition fails are hidden or shown disabled (`OptionVisibility`). Once-only options that were chosen before are dropped. |
+| Choice | Presents options. Options whose condition fails are hidden or shown disabled (`OptionVisibility`). Once-only options that were chosen before are dropped. When no option can be presented, the dialog ends with no outcome. |
 | Branch | Picks the first route whose condition holds, else `DefaultTarget`. No UI. |
 | Action | Applies effects, publishes events, continues to `Next`. |
 | Jump | Continues in another graph and/or node. |
-| AiLine | Asks `ILineSynthesizer` with a timeout (`DialogServices.AiTimeout`). Uses the authored fallback on any failure. |
+| AiLine | Asks `ILineSynthesizer` with a timeout (`DialogServices.AiTimeout`). Uses the authored fallback on any failure and publishes `ai.fallback`. |
 | End | Ends with an optional outcome id and events. |
 | Custom | Runs the `INodeHandler` registered for `CustomNode.Type`, which returns the next node id. |
 
-Lifecycle events: `dialog.started`, `node.entered`, `line.shown`, `option.chosen`, `dialog.ended`, and `ai.fallback` (payload `node`, `reason`) when an AI line used its authored text after a failure or timeout. Exceptions thrown by event listeners never affect the session; they go to `DialogServices.OnListenerError` (default: `Trace.TraceError`).
+Lifecycle events (`DialogEventNames`): `dialog.started`, `node.entered`, `line.shown`, `option.chosen`, `dialog.ended`, and `ai.fallback` (payload `node`, `reason`) when an AI line used its authored text after a failure or timeout. Exceptions thrown by event listeners never affect the session; they go to `DialogServices.OnListenerError` (default: `Trace.TraceError`).
+
+A session stops an automatic run of more than 1000 nodes without a line, choice or end (`DialogSession.MaxAutomaticNodes`) with a `DialogException`, so a loop of branch or action nodes cannot hang the game. `DialogSnapshot` captures a session for save games: node, locale, transcript, the generated text of the current AI line and, for a finished session, its `Outcome`.
 
 ### Player chooses an option
 
@@ -327,12 +337,14 @@ sequenceDiagram
     participant Y as ILineSynthesizer
     participant PB as PersonaPromptBuilder
     participant A as IDialogAiProvider
+    participant B as IDialogEventBus
     S->>S: enter AiLineNode
     alt no synthesizer configured
         S->>S: use node.Fallback
     else synthesizer present
         S->>Y: SynthesizeAsync(node, context, ct with AiTimeout)
-        Y->>PB: build system prompt (persona, standing, transcript)
+        Y->>PB: build system prompt (persona, standing, quests)
+        Y->>Y: transcript becomes the chat messages
         Y->>A: CompleteAsync(request)
         alt reply in time
             A-->>Y: AiResponse
@@ -342,6 +354,7 @@ sequenceDiagram
             A--xY: error or cancelled
             Y--xS: failure
             S->>S: use node.Fallback
+            S->>B: Publish(ai.fallback, node, reason)
             S->>S: LineStep(IsAiGenerated = false)
         end
     end
@@ -351,11 +364,11 @@ A dialog never blocks on an AI backend that is down or slow. See [ai.md](ai.md).
 
 ## Standing
 
-Standing has two values per player. Personal standing is player to character. Faction standing is player to faction. Both are unbounded doubles in `IStandingStore`.
+Standing has two values per player. Personal standing is player to character. Faction standing is player to faction. Both are doubles in `IStandingStore`. They are unbounded unless you give `StandingService` a `StandingOptions` with `Min` and `Max`; every change is then clamped.
 
-`IStandingPolicy` turns them into the effective value that conditions check. The default `WeightedStandingPolicy` is `1.0 * personal + 0.5 * faction`. A character without a faction uses personal standing only. Tiers (hostile, unfriendly, neutral, friendly, honored, exalted) are bands of this value, each a `StandingTier` with a minimum.
+`IStandingPolicy` turns them into the effective value that conditions check. The default `WeightedStandingPolicy` is `1.0 * personal + 0.5 * faction`. A character without a faction uses personal standing only. Tiers are bands of this value, each a `StandingTier` with an id, a minimum and a `LocalizedText` name. `StandingTiers.Default` has `hostile`, `unfriendly`, `neutral`, `friendly`, `honored` and `exalted` (minimums: none, -50, -10, 10, 50, 100). A value below every tier resolves to the lowest one. The tier names use the keys `dialogkit.tier.<id>`, which `addons/dialogkit/i18n/dialogkit.csv` translates.
 
-`IStandingService.ChangeFaction` can spill over. A change of `delta` with a faction changes every related faction by `delta * relation weight`. Weights come from `FactionDef.Relations` and range from -1 (rival) to 1 (ally). In the example village, helping the town guard might raise the merchants' guild a little and lower the thieves' guild.
+`IStandingService.ChangeFaction` can spill over. A change of `delta` with a faction changes the faction itself and every faction in its `Relations` by `delta * relation weight`. This goes one level deep: the related factions' own relations are not applied again. Pass `spillover: false` to change only the named faction. Weights come from `FactionDef.Relations` and range from -1 (rival) to 1 (ally). In the example village, helping the town guard might raise the merchants' guild a little and lower the thieves' guild.
 
 ## Quests
 
@@ -363,7 +376,7 @@ The toolkit never owns quest data. `IQuestService` is a bridge to the game's que
 
 ## Extensions
 
-`IDialogExtension.Register(IDialogExtensionRegistry)` adds condition, effect and node handlers and event listeners. Each handler declares a `ParamSchema`, which the editor and the MCP layer use to build forms and JSON schemas. An extension may also implement `IDialogMcpToolContributor` to add MCP tools. See [extending.md](extending.md).
+`IDialogExtension.Register(IDialogExtensionRegistry)` adds condition, effect and node handlers and event listeners. Each handler declares a `ParamSchema`, which the editor and the MCP layer use to build forms and JSON schemas. You register extensions on a `DialogExtensionRegistry` (`CreateWithBuiltins().Use(extension)`) and pass the registry to `DialogServices`. The editor plugin and the stdio MCP server currently use only the built-in handlers and do not load game extensions; the runtime bridge uses the registry of the engine it is given. An extension may also implement `IDialogMcpToolContributor` to add MCP tools, which a `DialogToolHost` that you create picks up. See [extending.md](extending.md).
 
 Built-in conditions: `standing`, `standing_tier`, `faction_member`, `quest_state`, `quest_objective`, `var`, `flag`, `visited`, `option_chosen`, `random`. Built-in effects: `change_standing`, `set_var`, `quest_start`, `quest_advance`, `quest_complete`, `quest_fail`, `emit_event`.
 
@@ -371,7 +384,7 @@ Built-in conditions: `standing`, `standing_tier`, `faction_member`, `quest_state
 
 | Principle | Where it shows |
 | --- | --- |
-| Single responsibility | `IConditionEvaluator` evaluates, `IEffectRunner` applies, `IStandingPolicy` combines values, `IStandingStore` stores. `GraphEditorModel` holds editor logic and the GraphEdit controls only draw. |
+| Single responsibility | `IConditionEvaluator` evaluates, `IEffectRunner` applies, `IStandingPolicy` combines values, `IStandingStore` stores. `GraphEditor` (in `Authoring`) holds editor logic and the GraphEdit controls only draw. |
 | Open/closed | New conditions, effects and node kinds arrive as `IConditionHandler`, `IEffectHandler` and `INodeHandler` through `IDialogExtension`. The engine is not edited. `CustomNode` is the escape hatch in the model. |
 | Liskov | Any `IDialogAiProvider` (`AnthropicProvider`, `OllamaProvider`, `MockAiProvider`) can stand in for another. Any `IStandingStore` (in-memory or game-backed) behaves the same for the service. |
 | Interface segregation | Small ports: `IQuestService` knows only quests, `IVisitHistory` only visits, `IDialogEventBus` only publish and subscribe. `IHandlerRegistry` (read) is split from `IDialogExtensionRegistry` (write). |
@@ -385,4 +398,4 @@ A session is single-threaded. Call its methods from one thread, in Godot the mai
 
 `StartAsync`, `AdvanceAsync` and `ChooseAsync` are async because AI calls can take seconds. Only `AiLine` nodes and live role-play await the network. Everything else completes synchronously. AI providers accept a `CancellationToken`, and the session cancels the call when `AiTimeout` elapses. In Godot, await the session calls from a signal handler and continue on the main thread.
 
-Shared services (`DialogServices`) are shared by reference. The in-memory stores are not synchronized, so in a multi-threaded host guard them yourself or keep everything on one thread.
+Shared services (`DialogServices`) are shared by reference. `DialogEventBus` guards its subscription list with a lock, but handlers run on the publishing thread. The in-memory stores are not synchronized, so in a multi-threaded host guard them yourself or keep everything on one thread.
