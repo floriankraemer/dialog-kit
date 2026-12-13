@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>DialogKit.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The pure (Godot-free) layers of the addon are compiled straight into the test assembly. -->
+    <Compile Include="../../addons/dialogkit/Core/**/*.cs" Link="Addon/Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Serialization/**/*.cs" Link="Addon/Serialization/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Localization/**/*.cs" Link="Addon/Localization/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Ai/**/*.cs" Link="Addon/Ai/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../addons/dialogkit/Mcp/**/*.cs" Link="Addon/Mcp/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>
