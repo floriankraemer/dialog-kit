@@ -20,16 +20,16 @@ namespace DialogKit.Editor;
 [Tool]
 public partial class PreviewPanel : VBoxContainer
 {
-    private readonly TextEdit _standing = new() { Name = "ctx_standing", PlaceholderText = "character standing, one per line:\nelder=20", CustomMinimumSize = new Vector2(0, 48) };
-    private readonly TextEdit _factions = new() { Name = "ctx_factions", PlaceholderText = "faction standing:\nguild=15", CustomMinimumSize = new Vector2(0, 48) };
-    private readonly TextEdit _quests = new() { Name = "ctx_quests", PlaceholderText = "quest states (not_started, active, completed, failed):\nq1=active", CustomMinimumSize = new Vector2(0, 48) };
-    private readonly TextEdit _variables = new() { Name = "ctx_variables", PlaceholderText = "variables, scope.name=JSON (global, player, character, dialog):\nplayer.met=true", CustomMinimumSize = new Vector2(0, 48) };
+    private readonly TextEdit _standing = new() { Name = "ctx_standing", PlaceholderText = "character standing, one per line:\nelder=20", CustomMinimumSize = new Vector2(0, EditorUi.Px(64)) };
+    private readonly TextEdit _factions = new() { Name = "ctx_factions", PlaceholderText = "faction standing:\nguild=15", CustomMinimumSize = new Vector2(0, EditorUi.Px(64)) };
+    private readonly TextEdit _quests = new() { Name = "ctx_quests", PlaceholderText = "quest states (not_started, active, completed, failed):\nq1=active", CustomMinimumSize = new Vector2(0, EditorUi.Px(64)) };
+    private readonly TextEdit _variables = new() { Name = "ctx_variables", PlaceholderText = "variables, scope.name=JSON (global, player, character, dialog):\nplayer.met=true", CustomMinimumSize = new Vector2(0, EditorUi.Px(64)) };
     private readonly LineEdit _locale = new() { Name = "ctx_locale", Text = "en" };
     private readonly Label _error = EditorUi.ErrorLabel("preview_error");
-    private readonly RichTextLabel _transcript = new() { Name = "transcript", FitContent = false, CustomMinimumSize = new Vector2(0, 150), SizeFlagsVertical = SizeFlags.ExpandFill, ScrollFollowing = true };
+    private readonly RichTextLabel _transcript = new() { Name = "transcript", FitContent = false, CustomMinimumSize = new Vector2(0, EditorUi.Px(150)), SizeFlagsVertical = SizeFlags.ExpandFill, ScrollFollowing = true };
     private readonly VBoxContainer _choices = new() { Name = "choices" };
     private readonly Button _continue = new() { Name = "preview_continue", Text = "Continue", Disabled = true };
-    private readonly ItemList _events = new() { Name = "event_log", CustomMinimumSize = new Vector2(0, 80) };
+    private readonly ItemList _events = new() { Name = "event_log", CustomMinimumSize = new Vector2(0, EditorUi.Px(80)) };
     private Func<IDialogContentProvider>? _content;
     private IHandlerRegistry? _registry;
     private Func<string?>? _graphId;

@@ -12,7 +12,7 @@ namespace DialogKit.Editor;
 public partial class ValidatePanel : VBoxContainer
 {
     private readonly Label _summary = new() { Name = "summary" };
-    private readonly ItemList _list = new() { Name = "issues", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 160) };
+    private readonly ItemList _list = new() { Name = "issues", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, EditorUi.Px(160)) };
     private readonly Button _run = new() { Name = "run_validation", Text = "Validate all" };
     private IReadOnlyList<ValidationIssue> _issues = Array.Empty<ValidationIssue>();
 

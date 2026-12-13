@@ -240,7 +240,7 @@ public class TestEditorPanel
     {
         DialogKitPlugin.RegisterSettings();
         t.Check(ProjectSettings.HasSetting(DialogKitPlugin.ContentRootSetting), "content root setting registered");
-        t.Eq(ProjectSettings.GetSetting(DialogKitPlugin.ContentRootSetting).AsString(), "res://dialog", "default content root");
+        t.Eq(DialogKitPlugin.DefaultContentRoot, "res://dialog", "default content root (this repo's project.godot overrides it for the demo)");
     }
 
     private static bool Throws(System.Action a)

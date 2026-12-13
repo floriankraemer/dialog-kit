@@ -11,10 +11,24 @@ internal static class EditorUi
 {
     public static readonly Color ErrorColor = new(1f, 0.45f, 0.4f);
 
+    /// <summary>The editor scale (HiDPI / user setting); 1 outside the editor. Custom minimum sizes must be multiplied by it.</summary>
+    public static float Scale => Engine.IsEditorHint() && EditorInterface.Singleton is { } ei ? ei.GetEditorScale() : 1f;
+
+    /// <summary>A size in pixels at 100% editor scale, scaled to the current editor scale.</summary>
+    public static float Px(float value) => value * Scale;
+
+    /// <summary>A color of the editor theme (so light and dark themes both stay readable), or <paramref name="fallback"/> outside the editor.</summary>
+    public static Color ThemeColor(string name, Color fallback)
+    {
+        if (!Engine.IsEditorHint() || EditorInterface.Singleton is not { } ei) return fallback;
+        var theme = ei.GetEditorTheme();
+        return theme.HasColor(name, "Editor") ? theme.GetColor(name, "Editor") : fallback;
+    }
+
     public static Label Header(string text)
     {
         var l = new Label { Text = text };
-        l.AddThemeColorOverride("font_color", new Color(0.7f, 0.85f, 1f));
+        l.AddThemeColorOverride("font_color", ThemeColor("accent_color", new Color(0.7f, 0.85f, 1f)));
         return l;
     }
 
@@ -35,7 +49,7 @@ internal static class EditorUi
     {
         var l = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(100, 0) };
         if (name.Length > 0) l.Name = name;
-        l.AddThemeColorOverride("font_color", new Color(0.7f, 0.7f, 0.7f));
+        l.AddThemeColorOverride("font_color", ThemeColor("font_disabled_color", new Color(0.7f, 0.7f, 0.7f)));
         return l;
     }
 
@@ -68,7 +82,7 @@ internal static class EditorUi
             Name = name,
             Text = text,
             WrapMode = TextEdit.LineWrappingMode.Boundary,
-            CustomMinimumSize = new Vector2(100, minHeight),
+            CustomMinimumSize = new Vector2(Px(100), Px(minHeight)),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         var last = text;
@@ -135,7 +149,7 @@ internal static class EditorUi
     public static HBoxContainer Row(string label, Control content, float labelWidth = 90)
     {
         var row = new HBoxContainer();
-        row.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(labelWidth, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkBegin });
+        row.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(Px(labelWidth), 0), SizeFlagsVertical = Control.SizeFlags.ShrinkBegin });
         content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(content);
         return row;

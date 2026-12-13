@@ -177,9 +177,11 @@ public partial class DemoMain : Control
 
         SpeakerLabel = new Label { Name = "Speaker" };
         SpeakerLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.8f, 0.4f));
+        SpeakerLabel.AddThemeFontSizeOverride("font_size", 24);
         left.AddChild(SpeakerLabel);
 
         LineLabel = new Label { Name = "Line", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 90) };
+        LineLabel.AddThemeFontSizeOverride("font_size", 20);
         left.AddChild(LineLabel);
 
         ChoicesBox = new VBoxContainer { Name = "Choices" };
@@ -200,6 +202,7 @@ public partial class DemoMain : Control
 
         // Right column: locale toggle, world state, event log.
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(380, 0) };
+        right.AddThemeConstantOverride("separation", 10);
         split.AddChild(right);
 
         _localeButton = new Button { Text = "Language: EN", Name = "LocaleToggle" };
@@ -209,8 +212,12 @@ public partial class DemoMain : Control
         _status = new Label { Name = "Status" };
         right.AddChild(_status);
 
+        right.AddChild(new HSeparator());
         right.AddChild(new Label { Text = "Event log" });
         _eventLog = new RichTextLabel { Name = "EventLog", ScrollFollowing = true, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 160) };
+        var logBox = new StyleBoxFlat { BgColor = new Color(0.16f, 0.16f, 0.18f) };
+        logBox.SetContentMarginAll(8);
+        _eventLog.AddThemeStyleboxOverride("normal", logBox);
         right.AddChild(_eventLog);
     }
 }
