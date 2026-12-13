@@ -103,4 +103,26 @@ public class AiToolsTests
         var empty = McpKit.Host(ai: new MockAiProvider(_ => "  "));
         Assert.Contains("empty", McpKit.Fail(empty, "dialog_ai_generate_line", "{\"character\":\"npc\",\"instruction\":\"x\"}"));
     }
+
+    [Fact]
+    public void NodeRemovedDuringTheAiCallGivesAClearError()
+    {
+        var ws = McpKit.Workspace();
+        var provider = new MockAiProvider(_ =>
+        {
+            var g = McpKit.ReadGraph(ws, "g1");
+            ws.Write(ContentKind.Graph, "g1", McpKit.Serializer.Write(g with { Nodes = g.Nodes.Where(n => n.Id != "greet").ToArray() }));
+            return "Halt!";
+        });
+        var msg = McpKit.Fail(McpKit.Host(ws, ai: provider), "dialog_ai_generate_line",
+            "{\"character\":\"npc\",\"instruction\":\"Stop\",\"apply_to\":{\"graph\":\"g1\",\"node\":\"greet\"}}");
+        Assert.Contains("Node 'greet' no longer exists", msg);
+    }
+
+    [Fact]
+    public void InstructionTextIsSharedWithTheSynthesizer()
+    {
+        Assert.Equal("Say your next line.", AiLineSynthesizer.BuildInstruction("  "));
+        Assert.Equal("Say your next line. Goal: Greet", AiLineSynthesizer.BuildInstruction(" Greet "));
+    }
 }

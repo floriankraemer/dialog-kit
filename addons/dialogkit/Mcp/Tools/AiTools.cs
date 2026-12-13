@@ -50,13 +50,14 @@ internal sealed class AiTools
         (string Graph, string Node)? target = a.OptObj("apply_to") is { } t ? CheckTarget(new ToolArgs(t), ctx) : null;
 
         var prompt = BuildPrompt(a, ctx);
-        var request = new AiRequest(prompt, new[] { new AiMessage(AiRole.User, "Say your next line. Goal: " + instruction.Trim()) });
+        var request = new AiRequest(prompt, new[] { new AiMessage(AiRole.User, AiLineSynthesizer.BuildInstruction(instruction)) });
         var text = Complete(ai, request);
 
         var result = new JsonObject { ["text"] = text };
         if (target is { } apply)
         {
-            var outcome = GraphEditPath.Run(ctx, apply.Graph, editor => editor.ReplaceNode(WithText(editor.Graph.FindNode(apply.Node)!, text)));
+            var outcome = GraphEditPath.Run(ctx, apply.Graph, editor => editor.ReplaceNode(WithText(editor.Graph.FindNode(apply.Node)
+                ?? throw new DialogException($"Node '{apply.Node}' no longer exists in graph '{apply.Graph}'."), text)));
             result["applied"] = new JsonObject { ["graph"] = apply.Graph, ["node"] = apply.Node, ["via"] = outcome.Via };
         }
         return result;
