@@ -112,16 +112,19 @@ internal sealed class AiLineExecutor : NodeExecutor<AiLineNode>
 
     protected override async Task<NodeOutcome> ExecuteAsync(AiLineNode node, IStepHost host, CancellationToken ct)
     {
-        var generated = await TrySynthesizeAsync(node, host.Context, ct).ConfigureAwait(false);
+        var (generated, failure) = await TrySynthesizeAsync(node, host.Context, ct).ConfigureAwait(false);
         var step = StepRenderer.AiLine(node, host.Context, generated);
+        if (failure is not null)
+            host.Publish(DialogEventNames.AiFallback, ParamBag.Of(("node", node.Id), ("reason", failure)));
         LineAnnouncer.Announce(step, host);
         return new ShowStep(step, generated);
     }
 
-    private static async Task<string?> TrySynthesizeAsync(AiLineNode node, DialogContext ctx, CancellationToken ct)
+    /// <summary>Text or null (fallback); failure is the fallback reason, null when no AI was attempted.</summary>
+    private static async Task<(string? Text, string? Failure)> TrySynthesizeAsync(AiLineNode node, DialogContext ctx, CancellationToken ct)
     {
         var synthesizer = ctx.Services.Synthesizer;
-        if (synthesizer is null) return null;
+        if (synthesizer is null) return (null, null);
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         linked.CancelAfter(ctx.Services.AiTimeout);
@@ -134,18 +137,23 @@ internal sealed class AiLineExecutor : NodeExecutor<AiLineNode>
             if (await Task.WhenAny(work, expired).ConfigureAwait(false) != work)
             {
                 ct.ThrowIfCancellationRequested();
-                return null; // timeout
+                return (null, "timeout");
             }
             var text = await work.ConfigureAwait(false);
-            return string.IsNullOrWhiteSpace(text) ? null : text;
+            return string.IsNullOrWhiteSpace(text) ? (null, "empty") : (text, null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
-            return null;
+            return (null, "timeout");
+        }
+        catch (Exception ex)
+        {
+            // Only DialogException messages (incl. the scrubbed DialogAiException) are included (messages are scrubbed of secrets); other types report just their name.
+            return (null, ex is DialogException ? $"{ex.GetType().Name}: {ex.Message}" : ex.GetType().Name);
         }
     }
 }

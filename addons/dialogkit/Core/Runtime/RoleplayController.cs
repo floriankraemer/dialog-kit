@@ -37,11 +37,12 @@ public sealed class RoleplayController
         var reply = await _roleplayer.ReplyAsync(request, ct).ConfigureAwait(false);
 
         var ctx = _session.Context;
-        _transcript.AppendTranscript(new TranscriptEntry(Speakers.Player, playerText, choice.NodeId!));
-        _transcript.AppendTranscript(new TranscriptEntry(StepRenderer.Speaker(null, ctx), reply.Text, choice.NodeId!));
-
         var matched = reply.MatchedOptionId is { } id && choice.Options.Any(o => o.Id == id && o.Enabled) ? id : null;
         var step = matched is null ? choice : await _session.ChooseAsync(matched, ct).ConfigureAwait(false);
+
+        // Only after a successful choose, so a failed choose can be retried without duplicate entries.
+        _transcript.AppendTranscript(new TranscriptEntry(Speakers.Player, playerText, choice.NodeId!));
+        _transcript.AppendTranscript(new TranscriptEntry(StepRenderer.Speaker(null, ctx), reply.Text, choice.NodeId!));
         return new RoleplayTurn(reply.Text, matched, step);
     }
 }

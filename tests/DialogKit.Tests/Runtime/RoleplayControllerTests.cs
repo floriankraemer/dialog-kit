@@ -86,3 +86,28 @@ public class RoleplayControllerTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => rc.SayAsync("hi")); // line step
     }
 }
+
+public class RoleplayChooseFailureTests
+{
+    private sealed class MatchRoleplayer : ICharacterRoleplayer
+    {
+        public Task<RoleplayReply> ReplyAsync(RoleplayRequest request, CancellationToken ct = default) =>
+            Task.FromResult(new RoleplayReply("Take it.", "buy"));
+    }
+
+    [Fact]
+    public async Task FailedChoose_DoesNotLeaveTranscriptEntries_SoRetryDoesNotDuplicate()
+    {
+        var g = Graph("main", "c", "mira",
+            new ChoiceNode { Id = "c", Prompt = T("Well?"), Options = new[] { new DialogOption { Id = "buy", Text = T("Buy"), Target = "e" } } },
+            new EndNode { Id = "e" });
+        using var f = new RuntimeFixture(graphs: g);
+        var s = f.Session();
+        await s.StartAsync();
+        var before = s.Transcript.Count;
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new RoleplayController(s, new MatchRoleplayer()).SayAsync("buy", cts.Token));
+        Assert.DoesNotContain(s.Transcript, e => e.Text == "Take it." || e.Text == "buy");
+    }
+}

@@ -21,6 +21,8 @@ public sealed record DialogServices
     public ILineSynthesizer? Synthesizer { get; init; }
     /// <summary>Upper bound for one synthesized line before the fallback is used.</summary>
     public TimeSpan AiTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    /// <summary>Receives exceptions thrown by event listeners (they never affect the session). Null = <see cref="System.Diagnostics.Trace.TraceError(string)"/>.</summary>
+    public Action<Exception>? OnListenerError { get; init; }
 }
 
 /// <summary>Everything a handler may look at while a dialog runs.</summary>
@@ -60,6 +62,7 @@ public sealed record EndStep(string? NodeId, string? Outcome) : DialogStep(NodeI
 /// <summary>
 /// Serializable state of a session, for save games and host-authoritative networking.
 /// CurrentGeneratedText holds the current step text if it was AI-generated, so a restore shows the same line.
+/// Outcome is the end outcome of a finished session (NodeId is null then).
 /// </summary>
 public sealed record DialogSnapshot(
     string SessionId,
@@ -69,7 +72,8 @@ public sealed record DialogSnapshot(
     string? NodeId,
     string Locale,
     IReadOnlyList<TranscriptEntry> Transcript,
-    string? CurrentGeneratedText = null);
+    string? CurrentGeneratedText = null,
+    string? Outcome = null);
 
 /// <summary>A running conversation. Not thread-safe; drive it from one thread.</summary>
 public interface IDialogSession

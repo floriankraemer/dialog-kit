@@ -130,6 +130,8 @@ public static class DialogEventNames
     public const string LineShown = "line.shown";
     public const string OptionChosen = "option.chosen";
     public const string Ended = "dialog.ended";
+    /// <summary>An AI line fell back to its authored text. Payload: node, reason.</summary>
+    public const string AiFallback = "ai.fallback";
 }
 
 /// <summary>Publish/subscribe hub between the dialog runtime and other game systems (observer).</summary>

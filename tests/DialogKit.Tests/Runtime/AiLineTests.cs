@@ -74,3 +74,42 @@ public class AiLineTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Session().StartAsync(ct: cts.Token));
     }
 }
+
+public class AiFallbackEventTests
+{
+    private static DialogGraph G() => Graph("main", "ai", "mira",
+        new AiLineNode { Id = "ai", Instruction = "greet", Fallback = T("fb"), Next = null });
+
+    [Fact]
+    public async Task Failure_PublishesAiFallbackWithTypeNameOnly()
+    {
+        var syn = new FakeSynthesizer { Behavior = (_, _) => throw new InvalidOperationException("secret-key-123") };
+        using var f = new RuntimeFixture(syn, graphs: G());
+        var step = Assert.IsType<LineStep>(await f.Session().StartAsync());
+        Assert.Equal("fb", step.Text);
+        var ev = Assert.Single(f.Log.Events, e => e.Name == DialogEventNames.AiFallback);
+        Assert.Equal("ai", ev.Payload.GetString("node"));
+        Assert.Equal("InvalidOperationException", ev.Payload.GetString("reason"));
+    }
+
+    [Fact]
+    public async Task Timeout_UsesTimeoutReason()
+    {
+        var syn = new FakeSynthesizer { Behavior = async (_, ct) => { await Task.Delay(Timeout.Infinite, ct); return "x"; } };
+        using var f = new RuntimeFixture(syn, aiTimeout: TimeSpan.FromMilliseconds(30), graphs: G());
+        await f.Session().StartAsync();
+        var ev = Assert.Single(f.Log.Events, e => e.Name == DialogEventNames.AiFallback);
+        Assert.Equal("timeout", ev.Payload.GetString("reason"));
+    }
+
+    [Fact]
+    public async Task Success_AndNoSynthesizer_PublishNoFallback()
+    {
+        using var f = new RuntimeFixture(new FakeSynthesizer(), graphs: G());
+        await f.Session().StartAsync();
+        using var g = new RuntimeFixture(graphs: G());
+        await g.Session().StartAsync();
+        Assert.DoesNotContain(DialogEventNames.AiFallback, f.Log.Names);
+        Assert.DoesNotContain(DialogEventNames.AiFallback, g.Log.Names);
+    }
+}
