@@ -23,6 +23,7 @@ public static class EditorBridgeHost
             Registry = registry,
             Editor = new DialogEditorSurface(panel),
             Ai = ai,
+            ProjectFiles = new DialogKit.GodotAdapters.GodotProjectFiles(),
         }, contributors: contributors);
 }
 #endif

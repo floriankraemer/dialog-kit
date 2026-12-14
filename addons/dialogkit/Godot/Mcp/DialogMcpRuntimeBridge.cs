@@ -51,7 +51,7 @@ public partial class DialogMcpRuntimeBridge : Node
         if (port == BridgePort.Off) return;
 
         _host = new DialogToolHost(
-            new DialogToolContext { Workspace = workspace ?? new InMemoryWorkspace(), Registry = engine.Services.Registry, Ai = ai },
+            new DialogToolContext { Workspace = workspace ?? new InMemoryWorkspace(), Registry = engine.Services.Registry, Ai = ai, ProjectFiles = new GodotProjectFiles() },
             contributors: new IDialogMcpToolContributor[] { new DialogRuntimeTools(Runners) }.Concat(contributors ?? Array.Empty<IDialogMcpToolContributor>()));
         _dispatcher = new BridgeDispatcher(_host);
         var server = new LineBridgeServer(line => _dispatcher.HandleLine(line));

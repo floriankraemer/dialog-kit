@@ -135,7 +135,7 @@ public partial class PreviewPanel : VBoxContainer
             EditorUi.SetError(_error, "Open a dialog first.");
             return;
         }
-        _sim = new PreviewSimulator(_content(), _registry) { Locale = Locale };
+        _sim = new PreviewSimulator(_content(), _registry) { Locale = Locale, Voice = GodotVoice.CreateResolver() };
         _startedFromSelected = fromSelected;
         _startedGraph = graphId;
         try
@@ -263,21 +263,12 @@ public partial class PreviewPanel : VBoxContainer
         try
         {
             ApplyContext(_sim);
-            Render((RefreshHook ?? SessionRefresh)(_sim), play: false);
+            Render((RefreshHook ?? (sim => sim.Refresh()))(_sim), play: false);
         }
         catch (Exception e) when (e is DialogException or InvalidOperationException)
         {
             EditorUi.SetError(_error, e.Message);
         }
-    }
-
-    // PreviewSimulator keeps its session private; until it exposes Refresh() itself, reach it here.
-    private static DialogStep SessionRefresh(PreviewSimulator sim)
-    {
-        var field = typeof(PreviewSimulator).GetField("_session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        return field?.GetValue(sim) is IDialogSession session
-            ? session.Refresh()
-            : throw new InvalidOperationException("The preview has not been started.");
     }
 
     /// <summary>Works out the voice file of <paramref name="step"/>, shows it and (when allowed) plays it once per step.</summary>
