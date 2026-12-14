@@ -128,6 +128,11 @@ public partial class NodeInspector : FormBase
 
     private string GraphId => Graph!.Id;
 
+    private VoiceField VoiceFor(string name, string? current, Func<string> textKey, Func<string?> speaker, string nodeId, string? optionId, Action<string?> commit) =>
+        new(name, "voice", current,
+            o => new VoiceRequest(textKey(), _svc!.PreviewLocale(), speaker() ?? Graph?.CharacterId ?? "", GraphId, nodeId, optionId, o),
+            _svc!.PreviewLocale, commit);
+
     private void AddLocalized(string name, string label, LocalizedText value, Action<LocalizedText> commit, Func<string>? autoKey) =>
         AddChild(new LocalizedTextField(name, label, value, commit, autoKey));
 
@@ -137,6 +142,7 @@ public partial class NodeInspector : FormBase
     {
         AddChild(SpeakerPicker(n.Speaker, (x, s) => ((LineNode)x) with { Speaker = s }));
         AddLocalized("text", "text", n.Text, t => Edit<LineNode>(x => x with { Text = t }), () => LocalizationKeys.Line(GraphId, n.Id));
+        AddChild(VoiceFor("voice", n.Voice, () => (Node as LineNode)?.Text.Key ?? "", () => (Node as LineNode)?.Speaker, n.Id, null, v => Edit<LineNode>(x => x with { Voice = v })));
         AddChild(NextPicker(n.Next));
     }
 
@@ -146,6 +152,7 @@ public partial class NodeInspector : FormBase
         AddChild(new Label { Text = "instruction" });
         AddChild(EditorUi.Multi("instruction", n.Instruction, v => Edit<AiLineNode>(x => x with { Instruction = v }), 80));
         AddLocalized("fallback", "fallback text (used without AI)", n.Fallback, t => Edit<AiLineNode>(x => x with { Fallback = t }), () => LocalizationKeys.Line(GraphId, n.Id));
+        AddChild(VoiceFor("voice", n.Voice, () => (Node as AiLineNode)?.Fallback.Key ?? "", () => (Node as AiLineNode)?.Speaker, n.Id, null, v => Edit<AiLineNode>(x => x with { Voice = v })));
         var tokens = new SpinBox { Name = "max_tokens", MinValue = 1, MaxValue = 4000, Step = 1, Value = n.MaxTokens };
         tokens.ValueChanged += v => Edit<AiLineNode>(x => x with { MaxTokens = (int)v });
         AddChild(EditorUi.Row("max tokens", tokens));
@@ -241,6 +248,7 @@ public partial class NodeInspector : FormBase
     {
         AddLocalized("prompt", "prompt (optional)", n.Prompt ?? LocalizedText.Empty,
             t => Edit<ChoiceNode>(x => x with { Prompt = t.IsEmpty ? null : t }), () => LocalizationKeys.Prompt(GraphId, n.Id));
+        AddChild(VoiceFor("prompt_voice", n.PromptVoice, () => (Node as ChoiceNode)?.Prompt?.Key ?? "", () => null, n.Id, null, v => Edit<ChoiceNode>(x => x with { PromptVoice = v })));
         for (var i = 0; i < n.Options.Count; i++) BuildOption(n, n.Options[i], i);
         AddChild(new HSeparator());
         AddChild(EditorUi.Btn("add_option", "Add option", () => Run(() => _editor!.AddOption(n.Id), rebuild: true)));
@@ -265,6 +273,7 @@ public partial class NodeInspector : FormBase
         ((Button)head.GetChild(2)).Disabled = index == n.Options.Count - 1;
         AddChild(head);
         AddChild(new LocalizedTextField(p + "_text", "text", o.Text, t => Replace(x => x with { Text = t }), () => LocalizationKeys.Option(GraphId, n.Id, o.Id)));
+        AddChild(VoiceFor(p + "_voice", o.Voice, () => (Node as ChoiceNode)?.Options.FirstOrDefault(x => x.Id == o.Id)?.Text.Key ?? "", () => null, n.Id, o.Id, v => Replace(x => x with { Voice = v })));
         AddChild(EditorUi.Row("target", EditorUi.Picker(p + "_target", _svc!.NodeIds, o.Target,
             t => Run(() => _editor!.Connect(n.Id, GraphPorts.OptionPrefix + o.Id, t)))));
         AddChild(EditorUi.Check(p + "_once", "once only", o.OnceOnly, on => Replace(x => x with { OnceOnly = on })));

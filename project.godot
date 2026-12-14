@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.8", "C#")
 [dialogkit]
 
 content_root="res://demo/content"
+voice_pattern="res://demo/voice/{locale}/{key}"
 
 [dotnet]
 

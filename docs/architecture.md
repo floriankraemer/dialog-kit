@@ -52,7 +52,7 @@ flowchart TB
     subgraph Core["Core (pure)"]
         MODEL["Model: graphs, nodes, ParamBag"]
         RT["Runtime: IDialogEngine, IDialogSession"]
-        PORTS["Ports: stores, services, ILocalizer, event bus, AI"]
+        PORTS["Ports: stores, services, ILocalizer, IVoiceResolver, event bus, AI"]
         REG["Registry, Builtins, Memory defaults"]
     end
     UI --> DR
@@ -239,6 +239,9 @@ classDiagram
     class IDialogEventBus {
         <<interface>>
     }
+    class IVoiceResolver {
+        <<interface>>
+    }
     class ILineSynthesizer {
         <<interface>>
     }
@@ -257,6 +260,7 @@ classDiagram
     DialogServices --> IVisitHistory
     DialogServices --> ILocalizer
     DialogServices --> IDialogEventBus
+    DialogServices --> IVoiceResolver
     DialogServices --> ILineSynthesizer
     IStandingService --> IStandingStore
     IStandingService --> IStandingPolicy
@@ -273,7 +277,7 @@ classDiagram
     ICharacterRoleplayer --> IDialogAiProvider
 ```
 
-`DialogServices` is the single bundle of dependencies. A game builds it once and shares it between sessions, usually with `DialogServicesFactory.CreateInMemory`. It also holds the `IDialogContentProvider` (not drawn; `DialogDatabase` implements it), the `IRandomSource`, the optional `ILineSynthesizer`, `AiTimeout` and `OnListenerError`. `DialogEngine` creates and restores sessions from it.
+`DialogServices` is the single bundle of dependencies. A game builds it once and shares it between sessions, usually with `DialogServicesFactory.CreateInMemory`. It also holds the `IDialogContentProvider` (not drawn; `DialogDatabase` implements it), the `IRandomSource`, the optional `ILineSynthesizer`, the optional `IVoiceResolver` (finds the audio file of a text; `ConventionVoiceResolver` is the default, `GodotVoice.CreateResolver()` builds it from project settings), `AiTimeout` and `OnListenerError`. `DialogEngine` creates and restores sessions from it.
 
 Ports the game normally implements: `IQuestService`, `IStandingStore`, `IVariableStore`, `IVisitHistory`. The in-memory defaults are enough for tests and prototypes.
 

@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using DialogKit.Authoring;
 using DialogKit.Core;
+using DialogKit.GodotAdapters;
 using DialogKit.Serialization;
 using Godot;
 
@@ -35,6 +36,12 @@ public partial class PreviewPanel : VBoxContainer
     private Func<string?>? _graphId;
     private Func<string?>? _selectedNode;
     private PreviewSimulator? _sim;
+    private readonly CheckBox _voiceOn = EditorUi.Check("preview_voice", "Voice", true, _ => { });
+    private readonly Label _voiceStatus = EditorUi.Note("", "preview_voice_status");
+    private readonly AudioStreamPlayer _voicePlayer = new() { Name = "preview_voice_player" };
+    private readonly Dictionary<string, string> _voices = new();
+    private string? _voiceKey;
+    private string _startedGraph = "";
 
     public PreviewPanel()
     {
@@ -52,7 +59,11 @@ public partial class PreviewPanel : VBoxContainer
         buttons.AddChild(EditorUi.Btn("preview_start", "Start", () => _ = SafeAsync(() => StartAsync())));
         buttons.AddChild(EditorUi.Btn("preview_start_selected", "Start at selected", () => _ = SafeAsync(() => StartAsync(true))));
         buttons.AddChild(EditorUi.Btn("preview_restart", "Restart", () => _ = SafeAsync(() => StartAsync(_startedFromSelected))));
+        buttons.AddChild(EditorUi.Btn("preview_refresh", "Refresh", Refresh));
+        buttons.AddChild(_voiceOn);
         AddChild(buttons);
+        AddChild(_voiceStatus);
+        AddChild(_voicePlayer);
         AddChild(_transcript);
         AddChild(_choices);
         _continue.Pressed += () => _ = SafeAsync(ContinueAsync);
@@ -65,6 +76,24 @@ public partial class PreviewPanel : VBoxContainer
 
     /// <summary>Raised with the node the preview is at (null when finished or reset).</summary>
     public event Action<string?>? CurrentNodeChanged;
+
+    /// <summary>The locale text and voice files are resolved for (the locale field, "en" when empty).</summary>
+    public string Locale => _locale.Text.Trim().Length == 0 ? "en" : _locale.Text.Trim();
+
+    /// <summary>The Voice checkbox: play a line's voice file when the preview reaches it.</summary>
+    public CheckBox VoiceToggle => _voiceOn;
+
+    /// <summary>Voice path of the step shown now ("" when none).</summary>
+    public string CurrentVoicePath { get; private set; } = "";
+
+    /// <summary>The status line under the buttons ("voice: path", "no voice file for en" or empty).</summary>
+    public string VoiceStatusText => _voiceStatus.Text;
+
+    /// <summary>Path last handed to the audio player (empty until something played).</summary>
+    public string LastPlayedVoice { get; private set; } = "";
+
+    /// <summary>Replaces how <see cref="Refresh"/> asks the session for the re-evaluated step (tests).</summary>
+    internal Func<PreviewSimulator, DialogStep>? RefreshHook { get; set; }
 
     /// <summary>The transcript as plain text, one entry per line.</summary>
     public string TranscriptText { get; private set; } = "";
@@ -106,8 +135,9 @@ public partial class PreviewPanel : VBoxContainer
             EditorUi.SetError(_error, "Open a dialog first.");
             return;
         }
-        _sim = new PreviewSimulator(_content(), _registry) { Locale = _locale.Text.Trim().Length == 0 ? "en" : _locale.Text.Trim() };
+        _sim = new PreviewSimulator(_content(), _registry) { Locale = Locale };
         _startedFromSelected = fromSelected;
+        _startedGraph = graphId;
         try
         {
             ApplyContext(_sim);
@@ -154,6 +184,12 @@ public partial class PreviewPanel : VBoxContainer
     {
         _sim?.Dispose();
         _sim = null;
+        _voicePlayer.Stop();
+        _voices.Clear();
+        LastPlayedVoice = "";
+        _voiceKey = null;
+        CurrentVoicePath = "";
+        _voiceStatus.Text = "";
         TranscriptText = "";
         _transcript.Text = "";
         _events.Clear();
@@ -175,17 +211,21 @@ public partial class PreviewPanel : VBoxContainer
         }
     }
 
-    private void Render(DialogStep step)
+    private void Render(DialogStep step, bool play = true)
     {
+        UpdateVoice(step, play);
         var text = new StringBuilder();
         foreach (var entry in _sim!.Transcript)
-            text.AppendLine(entry.OptionId is null ? $"{entry.SpeakerId}: {entry.Text}" : $"> {entry.Text}");
+        {
+            var tag = entry.OptionId is null && _voices.TryGetValue(entry.NodeId, out var p) ? "  [voice: " + p + "]" : "";
+            text.AppendLine(entry.OptionId is null ? $"{entry.SpeakerId}: {entry.Text}{tag}" : $"> {entry.Text}");
+        }
         EditorUi.ClearChildren(_choices);
         _continue.Disabled = step is not LineStep;
         switch (step)
         {
             case ChoiceStep choice:
-                if (!string.IsNullOrEmpty(choice.Prompt)) text.AppendLine(choice.Prompt);
+                if (!string.IsNullOrEmpty(choice.Prompt)) text.AppendLine(choice.Prompt + (CurrentVoicePath.Length > 0 ? "  [voice: " + CurrentVoicePath + "]" : ""));
                 foreach (var option in choice.Options)
                 {
                     var id = option.Id;
@@ -211,6 +251,73 @@ public partial class PreviewPanel : VBoxContainer
         foreach (var e in _sim.Events.Events)
             _events.AddItem(e.Name + (e.Payload.Count > 0 ? " " + e.Payload : ""));
         CurrentNodeChanged?.Invoke(step.NodeId);
+    }
+
+    /// <summary>
+    /// Asks the running session to re-evaluate its current step against the context fields (standing, quests, variables)
+    /// and redraws it. Use it after changing those fields mid-conversation.
+    /// </summary>
+    public void Refresh()
+    {
+        if (_sim is null) return;
+        try
+        {
+            ApplyContext(_sim);
+            Render((RefreshHook ?? SessionRefresh)(_sim), play: false);
+        }
+        catch (Exception e) when (e is DialogException or InvalidOperationException)
+        {
+            EditorUi.SetError(_error, e.Message);
+        }
+    }
+
+    // PreviewSimulator keeps its session private; until it exposes Refresh() itself, reach it here.
+    private static DialogStep SessionRefresh(PreviewSimulator sim)
+    {
+        var field = typeof(PreviewSimulator).GetField("_session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        return field?.GetValue(sim) is IDialogSession session
+            ? session.Refresh()
+            : throw new InvalidOperationException("The preview has not been started.");
+    }
+
+    /// <summary>Works out the voice file of <paramref name="step"/>, shows it and (when allowed) plays it once per step.</summary>
+    private void UpdateVoice(DialogStep step, bool play)
+    {
+        var path = StepVoicePath(step, out var applicable);
+        CurrentVoicePath = path ?? "";
+        _voiceStatus.Text = !applicable ? "" : path is null ? $"no voice file for {Locale}" : "voice: " + path;
+        if (applicable && path is not null && step.NodeId is not null) _voices[step.NodeId] = path;
+        var key = step.NodeId + "|" + path;
+        if (key == _voiceKey) return;
+        _voiceKey = key;
+        _voicePlayer.Stop();
+        if (!play || path is null || !_voiceOn.ButtonPressed) return;
+        LastPlayedVoice = path;
+        if (GodotVoice.Load(path) is { } stream)
+        {
+            _voicePlayer.Stream = stream;
+            _voicePlayer.Play();
+        }
+    }
+
+    /// <summary>The step's own voice path, else the file its node's text key (or voice override) resolves to.</summary>
+    private string? StepVoicePath(DialogStep step, out bool applicable)
+    {
+        applicable = step is LineStep or ChoiceStep { Prompt.Length: > 0 };
+        if (!applicable) return null;
+        var own = step switch { LineStep l => l.VoicePath, ChoiceStep c => c.PromptVoicePath, _ => null };
+        if (!string.IsNullOrEmpty(own)) return own;
+        if (step is LineStep { IsAiGenerated: true } || _content is null || step.NodeId is null) return null;
+        var node = _content().GetGraph(_startedGraph)?.FindNode(step.NodeId);
+        var (key, over, speaker) = node switch
+        {
+            LineNode n => (n.Text.Key, n.Voice, n.Speaker),
+            AiLineNode n => (n.Fallback.Key, n.Voice, n.Speaker),
+            ChoiceNode n => (n.Prompt?.Key ?? "", n.PromptVoice, null),
+            _ => ("", null, null),
+        };
+        if (key.Length == 0 && over is null) return null;
+        return GodotVoice.CreateResolver().Resolve(new VoiceRequest(key, Locale, speaker ?? (step as LineStep)?.SpeakerId ?? "", _startedGraph, step.NodeId, null, over));
     }
 
     private void ApplyContext(PreviewSimulator sim)

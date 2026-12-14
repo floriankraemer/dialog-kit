@@ -10,6 +10,7 @@ DialogKit is an NPC dialog toolkit for Godot 4.8, written in C#. It does not ass
 - Quest-aware options through `IQuestService`. The toolkit never stores quest data.
 - Events on a bus that your game systems subscribe to, session snapshots for save games, and a host-authoritative model for multiplayer.
 - Localization with stable keys, CSV export in Godot's translation format, a missing-translation check, and built-in English and German texts for the toolkit's own strings.
+- Voice lines: audio files found by convention per locale (or set per node), played by `DialogRunner` through an audio player, and `Refresh()` to re-evaluate the open step after the game world changed.
 - Optional AI: character personas, AI-generated lines with an authored fallback, and live role-play that can only trigger outcomes the authors wrote. Providers: Anthropic API, Ollama, offline mock.
 - A "Dialog" tab in the Godot editor with a graph editor, inspector forms, validator and preview.
 - An MCP server so an AI client can author, validate and play-test dialogs.

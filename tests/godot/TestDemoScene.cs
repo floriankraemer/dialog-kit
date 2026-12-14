@@ -46,6 +46,8 @@ public class TestDemoScene
             t.Eq(demo.SpeakerLabel.Text, "Der alte Fenn", "german speaker name");
             t.Check(demo.LineLabel.Text.StartsWith("Hmpf"), "german line");
             t.Eq(demo.LastError, "", "no runner errors");
+            t.Check(demo.Game.Services.Voice is not null, "demo services carry a voice resolver");
+            t.Eq(demo.Runner.GetNodeOrNull(demo.Runner.VoicePlayer), demo.VoicePlayer, "runner is wired to the scene's voice player");
         }
         finally
         {

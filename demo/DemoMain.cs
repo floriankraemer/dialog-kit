@@ -22,6 +22,8 @@ public partial class DemoMain : Control
     public string Locale { get; private set; } = "en";
     public string LastOutcome { get; private set; } = "";
     public string LastError { get; private set; } = "";
+    public string LastVoicePath { get; private set; } = "";
+    public AudioStreamPlayer VoicePlayer { get; private set; } = null!;
 
     private Label _status = null!;
     private RichTextLabel _eventLog = null!;
@@ -36,6 +38,9 @@ public partial class DemoMain : Control
         Runner = new DialogRunner { Name = "DialogRunner" };
         AddChild(Runner);
         Runner.Initialize(Game.Engine);
+        VoicePlayer = GetNode<AudioStreamPlayer>("VoicePlayer");
+        Runner.VoicePlayer = Runner.GetPathTo(VoicePlayer);
+        Runner.VoiceRequested += path => LastVoicePath = path;
         Runner.LineShown += OnLine;
         Runner.ChoicesPresented += OnChoices;
         Runner.DialogEnded += OnEnded;

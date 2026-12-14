@@ -154,7 +154,9 @@ Signals:
 | Signal | Arguments | When |
 | --- | --- | --- |
 | `LineShown` | `speakerId`, `speakerName`, `text`, `aiGenerated` | A line is shown. Call `Advance()` to continue |
-| `ChoicesPresented` | `prompt`, `options` | Options to pick. `options` is an array of dictionaries with `id`, `text`, `enabled` and `reason`. `prompt` is empty when there is none |
+| `ChoicesPresented` | `prompt`, `options` | Options to pick. `options` is an array of dictionaries with `id`, `text`, `enabled` and `reason`. With voice files, each also has `voice` (a path, or empty) `prompt` is empty when there is none |
+| `VoiceRequested` | `path` | The step just shown (a line, or a choice prompt) has a voice file. Emitted right after `LineShown` or `ChoicesPresented` |
+| `VoiceFinished` | none | The runner's voice player reached the end of a clip. Not emitted when the clip is stopped early |
 | `DialogEnded` | `outcome` | The dialog is over. `outcome` is empty when none was set |
 | `DialogEventRaised` | `name`, `payload` | Every bus event of the current session, lifecycle and content-defined |
 | `DialogError` | `message` | A call failed (no engine, unknown graph, a disabled option, a failing handler). The runner pushes a Godot warning too and keeps the dialog as it was |
@@ -210,6 +212,36 @@ public partial class DialogPanel : Control
 ```
 
 `demo/DemoMain.cs` is a longer version that also reacts to `shop.open` and `quest.reward` events. A UI that does not use Godot nodes can skip the runner and call the session directly, as in the quick start in [README.md](README.md).
+
+## Voice
+
+Voice lines are audio files that sit next to the text. The toolkit finds them, the game plays them. The lookup is the port `IVoiceResolver` (`Resolve(VoiceRequest)` returns a path or null). `DialogServices.Voice` holds it, and when it is set the session fills `LineStep.VoicePath`, `ChoiceStep.PromptVoicePath` and `PresentedOption.VoicePath`. AI-generated lines have no voice.
+
+In Godot:
+
+1. Put the files where the pattern expects them. The default is `res://voice/{locale}/{key}` plus an extension (`.ogg`, `.wav`, `.mp3` are tried in that order), so the line with key `dlg.merchant.greet` in German is `res://voice/de/dlg.merchant.greet.ogg`. Change the pattern with the project setting `dialogkit/voice_pattern`. Set `dialogkit/voice_fallback_locale` to name a locale that is tried last when the requested one has no file. See [localization.md](localization.md) for the lookup order and the other tokens.
+2. Give the services the resolver: `GodotVoice.CreateResolver()` builds a `ConventionVoiceResolver` from those two settings and probes files with `ResourceLoader.Exists`.
+
+```csharp
+var services = DialogServicesFactory.CreateInMemory(content, localizer) with { Voice = GodotVoice.CreateResolver() };
+```
+
+3. Let the runner play the files. Add an `AudioStreamPlayer` (or `AudioStreamPlayer2D` or `AudioStreamPlayer3D`) and set the runner's `VoicePlayer` export to its path. With `AutoPlayVoice` on (the default) the runner loads the file and plays it when the step is shown, and stops it when the step changes or the dialog ends. Set `AutoPlayVoice` to false, or leave `VoicePlayer` empty, to handle the `VoiceRequested` signal and the `voice` key of the option dictionaries yourself. `PlayVoice(path)` and `StopVoice()` are public for that, for example to play an option's file when the mouse hovers over it.
+
+A missing or unloadable file is skipped without an error: the line is shown without sound.
+
+## Refreshing after external events
+
+A step is computed once, when it is reached. If the world changes while it is on screen (a quest completes, standing changes, a variable is set by game code), the shown options may be out of date. `DialogRunner.Refresh()` calls `IDialogSession.Refresh()`, which re-evaluates the current step without running effects, publishing events, recording visits or calling the AI. If the result differs from what is shown, the runner emits `LineShown` or `ChoicesPresented` again (and restarts the voice); if nothing changed it emits nothing. It does nothing when no dialog is running.
+
+```csharp
+// A game event changes the world while a conversation is open.
+void OnLedgerPickedUp()
+{
+    services.Variables.Set(new VariableKey(VariableScope.Player, playerId, "has_ledger"), true);
+    runner.Refresh();   // options that depend on "has_ledger" now enable or appear
+}
+```
 
 Show disabled options greyed out with their reason. Do not hide them in the UI, since the session already hid the options authors wanted hidden.
 

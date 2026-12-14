@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using DialogKit.Core;
 using Godot;
@@ -32,8 +33,22 @@ public partial class DialogRunner : Node
     /// <summary>The session or runner failed; the dialog is left as it was.</summary>
     [Signal] public delegate void DialogErrorEventHandler(string message);
 
+    /// <summary>A voice file belongs to the step just shown (line or choice prompt). Emitted after <c>LineShown</c> / <c>ChoicesPresented</c>.</summary>
+    [Signal] public delegate void VoiceRequestedEventHandler(string path);
+    /// <summary>The runner's voice player finished the clip (not emitted when it is stopped early).</summary>
+    [Signal] public delegate void VoiceFinishedEventHandler();
+
     private IDialogEngine? _engine;
+    private Callable _finishedCallable;
+    private Node? _playingPlayer;
     private IDisposable? _subscription;
+    private DialogStep? _lastStep;
+
+    /// <summary>Optional AudioStreamPlayer, AudioStreamPlayer2D or AudioStreamPlayer3D (path relative to the runner) that plays voice files.</summary>
+    [Export] public NodePath VoicePlayer { get; set; } = new();
+
+    /// <summary>When true (and <see cref="VoicePlayer"/> is set) a step's voice file is played as soon as the step is shown.</summary>
+    [Export] public bool AutoPlayVoice { get; set; } = true;
 
     /// <summary>The current session, or null.</summary>
     public IDialogSession? Session { get; private set; }
@@ -63,7 +78,11 @@ public partial class DialogRunner : Node
 
     public override void _EnterTree() => AddToGroup(GroupName);
 
-    public override void _ExitTree() => Unsubscribe();
+    public override void _ExitTree()
+    {
+        StopVoice();
+        Unsubscribe();
+    }
 
     private static string ResolveLocale(string locale) => locale.Length > 0 ? locale : TranslationServer.GetLocale();
 
@@ -108,19 +127,100 @@ public partial class DialogRunner : Node
 
     private void Present(IDialogSession session, DialogStep step)
     {
+        _lastStep = step;
+        StopVoice();
         switch (step)
         {
             case LineStep l:
                 EmitSignal(SignalName.LineShown, l.SpeakerId, SpeakerName(session, l.SpeakerId), l.Text, l.IsAiGenerated);
+                RequestVoice(l.VoicePath);
                 break;
             case ChoiceStep c:
                 EmitSignal(SignalName.ChoicesPresented, c.Prompt ?? "", VariantConversion.OptionsToArray(c.Options));
+                RequestVoice(c.PromptVoicePath);
                 break;
             case EndStep e:
                 Unsubscribe();
                 EmitSignal(SignalName.DialogEnded, e.Outcome ?? "");
                 break;
         }
+    }
+
+    private void RequestVoice(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        EmitSignal(SignalName.VoiceRequested, path);
+        if (AutoPlayVoice) PlayVoice(path);
+    }
+
+    /// <summary>
+    /// Re-evaluates the current step after something outside the dialog changed (a variable, standing, a quest) and
+    /// shows it again when it differs: <c>LineShown</c> / <c>ChoicesPresented</c> (and <c>VoiceRequested</c>) are emitted
+    /// once more. Nothing is emitted when the step is unchanged, no dialog is running, or the dialog already ended.
+    /// </summary>
+    public void Refresh()
+    {
+        var session = Session;
+        if (session is not { IsFinished: false }) return;
+        try
+        {
+            var step = session.Refresh();
+            if (_lastStep is not null && StepEquals(_lastStep, step)) return;
+            Present(session, step);
+        }
+        catch (Exception e)
+        {
+            Report(e.Message);
+        }
+    }
+
+    private static bool StepEquals(DialogStep a, DialogStep b) => a switch
+    {
+        ChoiceStep ca when b is ChoiceStep cb =>
+            ca.NodeId == cb.NodeId && ca.Prompt == cb.Prompt && ca.PromptVoicePath == cb.PromptVoicePath
+            && ca.Options.SequenceEqual(cb.Options),
+        _ => a.Equals(b),
+    };
+
+    /// <summary>Starts playing the audio file at <paramref name="path"/> on <see cref="VoicePlayer"/>. Returns false when there is no player or no loadable stream.</summary>
+    public bool PlayVoice(string path)
+    {
+        StopVoice();
+        var player = ResolvePlayer();
+        var stream = GodotVoice.Load(path);
+        if (player is null || stream is null) return false;
+        player.Set("stream", stream);
+        _finishedCallable = Callable.From(OnVoiceFinished);
+        player.Connect("finished", _finishedCallable);
+        _playingPlayer = player;
+        player.Call("play");
+        return true;
+    }
+
+    /// <summary>Stops the voice that is playing, if any. <c>VoiceFinished</c> is not emitted for it.</summary>
+    public void StopVoice()
+    {
+        if (_playingPlayer is null) return;
+        var player = _playingPlayer;
+        _playingPlayer = null;
+        if (!GodotObject.IsInstanceValid(player)) return;
+        if (player.IsConnected("finished", _finishedCallable)) player.Disconnect("finished", _finishedCallable);
+        player.Call("stop");
+    }
+
+    private void OnVoiceFinished()
+    {
+        if (_playingPlayer is { } player && GodotObject.IsInstanceValid(player) && player.IsConnected("finished", _finishedCallable))
+            player.Disconnect("finished", _finishedCallable);
+        _playingPlayer = null;
+        EmitSignal(SignalName.VoiceFinished);
+    }
+
+    private Node? ResolvePlayer()
+    {
+        if (VoicePlayer.IsEmpty) return null;
+        var node = GetNodeOrNull(VoicePlayer);
+        return node is AudioStreamPlayer or AudioStreamPlayer2D or AudioStreamPlayer3D ? node : null;
     }
 
     private static string SpeakerName(IDialogSession session, string speakerId)

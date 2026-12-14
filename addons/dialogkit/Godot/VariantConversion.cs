@@ -69,22 +69,22 @@ public static class VariantConversion
 
     /// <summary>
     /// Dictionary with keys kind ("line"/"choice"/"end"), node, speaker, text, ai, prompt, options
-    /// (each {id, text, enabled, reason}) and outcome. Missing values are empty strings, false or empty arrays.
+    /// (each {id, text, enabled, reason, voice}), voice (line or prompt audio path) and outcome. Missing values are empty strings, false or empty arrays.
     /// </summary>
     public static GDictionary StepToDictionary(DialogStep step)
     {
         var d = new GDictionary
         {
             ["kind"] = "", ["node"] = step.NodeId ?? "", ["speaker"] = "", ["text"] = "", ["ai"] = false,
-            ["prompt"] = "", ["options"] = new GArray(), ["outcome"] = "",
+            ["prompt"] = "", ["options"] = new GArray(), ["outcome"] = "", ["voice"] = "",
         };
         switch (step)
         {
             case LineStep l:
-                d["kind"] = "line"; d["speaker"] = l.SpeakerId; d["text"] = l.Text; d["ai"] = l.IsAiGenerated;
+                d["kind"] = "line"; d["speaker"] = l.SpeakerId; d["text"] = l.Text; d["ai"] = l.IsAiGenerated; d["voice"] = l.VoicePath ?? "";
                 break;
             case ChoiceStep c:
-                d["kind"] = "choice"; d["prompt"] = c.Prompt ?? ""; d["options"] = OptionsToArray(c.Options);
+                d["kind"] = "choice"; d["prompt"] = c.Prompt ?? ""; d["voice"] = c.PromptVoicePath ?? ""; d["options"] = OptionsToArray(c.Options);
                 break;
             case EndStep e:
                 d["kind"] = "end"; d["outcome"] = e.Outcome ?? "";
@@ -93,12 +93,12 @@ public static class VariantConversion
         return d;
     }
 
-    /// <summary>Array of {id, text, enabled, reason} dictionaries.</summary>
+    /// <summary>Array of {id, text, enabled, reason, voice} dictionaries.</summary>
     public static GArray OptionsToArray(IEnumerable<PresentedOption> options)
     {
         var a = new GArray();
         foreach (var o in options)
-            a.Add(new GDictionary { ["id"] = o.Id, ["text"] = o.Text, ["enabled"] = o.Enabled, ["reason"] = o.DisabledReason ?? "" });
+            a.Add(new GDictionary { ["id"] = o.Id, ["text"] = o.Text, ["enabled"] = o.Enabled, ["reason"] = o.DisabledReason ?? "", ["voice"] = o.VoicePath ?? "" });
         return a;
     }
 
