@@ -21,6 +21,9 @@ internal sealed class EditorServices
     public Func<IDialogContentProvider> Content { get; }
     public Func<DialogGraph?> CurrentGraph { get; }
 
+    /// <summary>The locale the preview uses; the voice fields resolve their files for it.</summary>
+    public Func<string> PreviewLocale { get; set; } = () => "en";
+
     public ReferenceCatalog Catalog => new(Content(), StandingTiers.Default);
 
     public IReadOnlyList<string> Options(ParamType type) => Catalog.Options(type, CurrentGraph());

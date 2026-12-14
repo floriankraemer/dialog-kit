@@ -13,6 +13,7 @@ namespace DialogKit.Editor;
 /// <summary>
 /// Editor entry point. Adds the "Dialog" main screen dock (see <see cref="DialogEditorPanel"/>), the project setting
 /// <c>dialogkit/content_root</c> (default <c>res://dialog</c>) that tells it where the content files live, the project setting
+/// <c>dialogkit/voice_pattern</c> and <c>dialogkit/voice_fallback_locale</c> (voice file lookup, see <see cref="GodotVoice"/>), the project setting
 /// <c>dialogkit/extensions</c> (type names of the game's <c>IDialogExtension</c> classes, default none) and, when a
 /// port is configured, the editor MCP bridge.
 /// </summary>
@@ -57,6 +58,8 @@ public partial class DialogKitPlugin : EditorPlugin
     {
         Register(ContentRootSetting, DefaultContentRoot, Variant.Type.String, PropertyHint.Dir, "");
         Register(McpPortSetting, 0, Variant.Type.Int, PropertyHint.Range, "0,65535,1");
+        Register(GodotVoice.PatternSetting, ConventionVoiceResolver.DefaultPattern, Variant.Type.String, PropertyHint.None, "");
+        Register(GodotVoice.FallbackLocaleSetting, "", Variant.Type.String, PropertyHint.None, "");
         Register(ExtensionsSetting, Array.Empty<string>(), Variant.Type.PackedStringArray, PropertyHint.None, "");
     }
 

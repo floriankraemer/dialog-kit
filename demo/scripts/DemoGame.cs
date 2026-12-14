@@ -52,7 +52,8 @@ public sealed class GameHost
         ILineSynthesizer? synthesizer = provider is null ? null : new AiLineSynthesizer(provider, new PersonaPromptBuilder());
 
         // 4. Services with in-memory defaults for standing, quests, variables and visit history.
-        var services = DialogServicesFactory.CreateInMemory(load.Database, localizer, synthesizer);
+        //    Voice: files named by the dialogkit/voice_pattern project setting (see res://demo/voice), probed through ResourceLoader.
+        var services = DialogServicesFactory.CreateInMemory(load.Database, localizer, synthesizer) with { Voice = GodotVoice.CreateResolver() };
         return new GameHost(load.Database, load.Issues, services, provider is null ? "none (authored fallback lines)" : provider.Name);
     }
 

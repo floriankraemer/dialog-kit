@@ -18,6 +18,7 @@ The panel has a toolbar, three columns and a status line.
 ## Tabs
 
 - **Node.** Edits the selected node: its fields, and for choice nodes its options (text, condition, visibility, disabled reason, effects, events, target, once-only). Forms for conditions and effects are generated from each handler's `ParamSchema`, so handlers from extensions get the same controls as built-in ones. Reference parameters get pickers filled from the content. `LocalizedText` fields show the key and the fallback text, and the key can be filled from the key scheme.
+  Line, AI line and option nodes have a **voice** field, and choice nodes a **prompt_voice** field. Leave it empty to use the convention path (see [localization.md](localization.md)), or type a path (it may contain `{locale}`). The play button next to it resolves the file for the locale in the Preview tab's locale field and plays it. The line below shows `voice: <path>` or `no voice file for <locale>`.
 - **Graph.** The graph's character, its entry node and its dialog-scoped variables as a JSON object.
 - **Character.** Opens when you pick a character or faction in the browser, and when you open a dialog (it shows the dialog's character). Edit the fields, then press **Save character** or **Save faction**. These are not part of the dialog's undo history; the button writes the file.
 - **Validate.** **Validate all** runs `DialogValidator` over every dialog and lists the issues with a severity icon. It also runs from the toolbar. Unreadable files show up as `parse_error` issues. Click an issue to open its dialog and select the node. The validator sees the unsaved edits of open dialogs.
@@ -29,6 +30,8 @@ The panel has a toolbar, three columns and a status line.
   - locale: a single field, default `en`
 
   **Start**, **Start at selected** (begins at the selected node) and **Restart** run the dialog; lines have a Continue button and choices become buttons, with disabled options showing their reason. Events are listed. The node being played is highlighted in the graph. The preview uses unsaved edits and changes only its own state.
+
+  Each line and choice prompt shows its voice path under the buttons (`voice: <path>` or `no voice file for <locale>`) and in the transcript. The **Voice** checkbox (on by default) plays the file when the preview reaches the line. **Refresh** applies the context fields again and re-evaluates the current step without moving on, so you can edit standing, quests or variables while a conversation is open and see the options change.
 
   ![The Preview tab after pressing Start.](images/editor-preview.png)
 

@@ -66,6 +66,18 @@ var services = DialogServicesFactory.CreateInMemory(load.Database, localizer);
 
 `DialogRunner.StartDialog` and `StartForCharacter` take an optional locale. When it is empty, the runner uses `TranslationServer.GetLocale()`.
 
+## Voice per locale
+
+Voice files are looked up per locale, the same way texts are. `ConventionVoiceResolver` (pure C#, `DialogKit.Core`) builds candidate paths from a pattern and returns the first one that exists. The default pattern is `res://voice/{locale}/{key}`, where `{key}` is the text key of the line, option or choice prompt. In Godot the project setting `dialogkit/voice_pattern` holds the pattern and `dialogkit/voice_fallback_locale` holds an optional last-resort locale (empty = none).
+
+Tokens: `{locale}`, `{key}`, `{speaker}`, `{graph}`, `{node}` and `{option}`. A pattern without a file extension is tried with `.ogg`, `.wav` and `.mp3` in that order. A pattern that ends in an extension is used as written.
+
+Locale order for every candidate: the session locale (`de_AT`), then its language part (`de`), then the fallback locale. The first existing file wins. Texts without a key have no convention path.
+
+A node can override the convention with an explicit path: `voice` on a line or AI line, `prompt_voice` on a choice and `voice` on an option. The override may contain `{locale}` and other tokens and goes through the same locale order. Use it for a file that is shared by several texts, or when the file name does not follow the key. For an AI line the voice belongs to the authored fallback text only. Generated text has no voice.
+
+The resolver does not check that a voice file matches the translation. Re-record or re-name files when the text changes.
+
 ## Built-in translations
 
 The toolkit itself emits a few texts. `addons/dialogkit/i18n/dialogkit.csv` has them in English (`en`) and German (`de`):

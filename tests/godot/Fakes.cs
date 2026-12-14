@@ -44,7 +44,15 @@ public sealed class FakeSession : IDialogSession
     public Task<DialogStep> StartAsync(string? nodeId = null, CancellationToken ct = default) => Next();
     public Task<DialogStep> AdvanceAsync(CancellationToken ct = default) => Next();
     public Task<DialogStep> ChooseAsync(string optionId, CancellationToken ct = default) { LastChosen = optionId; return Next(); }
-    public DialogStep Refresh() => Current ?? throw new InvalidOperationException("Not started.");
+    public Func<DialogStep>? RefreshResult;
+    public int Refreshes;
+    public DialogStep Refresh()
+    {
+        Refreshes++;
+        if (Current is null) throw new InvalidOperationException("Not started.");
+        if (RefreshResult is { } r) Current = r();
+        return Current;
+    }
     public DialogSnapshot Snapshot() => new(SessionId, PlayerId, "g", null, null, Locale, Array.Empty<TranscriptEntry>());
 }
 
@@ -97,4 +105,15 @@ public static class TestServices
         Events = bus,
         Random = new DialogKit.Core.SystemRandomSource(),
     };
+}
+
+/// <summary>Resolver backed by a table "locale/key" -> path; an explicit override wins ({locale} replaced).</summary>
+public sealed class FakeVoiceResolver : IVoiceResolver
+{
+    public Dictionary<string, string> Table { get; } = new();
+    public string? Resolve(VoiceRequest request)
+    {
+        if (request.Override is { Length: > 0 } o) return o.Replace("{locale}", request.Locale);
+        return Table.TryGetValue(request.Locale + "/" + request.TextKey, out var p) ? p : null;
+    }
 }

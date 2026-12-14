@@ -17,9 +17,11 @@ internal sealed class PanelFixture : IDisposable
     public readonly GodotWorkspace Workspace;
     public readonly DialogEditorPanel Panel = new();
     public readonly DialogJsonSerializer Serializer = new();
+    public readonly FakeVoiceResolver Voices = new();
 
     public PanelFixture()
     {
+        GodotVoice.ResolverOverride = () => Voices;
         Workspace = new GodotWorkspace(Root);
         var town = new DialogGraph
         {
@@ -93,6 +95,7 @@ internal sealed class PanelFixture : IDisposable
 
     public void Dispose()
     {
+        GodotVoice.ResolverOverride = null;
         Panel.GetParent()?.RemoveChild(Panel);
         Panel.Free();
         TestGodotWorkspace.Cleanup(Root);

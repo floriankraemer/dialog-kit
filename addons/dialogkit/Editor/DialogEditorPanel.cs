@@ -116,6 +116,7 @@ public partial class DialogEditorPanel : Control
         _browser.SetRoot(workspace is GodotAdapters.GodotWorkspace gw ? gw.Root : "");
         _contentEditor.Bind(workspace, _svc);
         _preview.Bind(() => Content, registry, () => _openId, () => CurrentEditor?.SelectedNodeId);
+        _svc.PreviewLocale = () => _preview.Locale;
         RefreshContent();
         BindOpenDocument();
     }
