@@ -54,6 +54,8 @@ public sealed record DialogToolContext
     public IDialogEditorSurface? Editor { get; init; }
     /// <summary>Null when no AI provider is configured.</summary>
     public IDialogAiProvider? Ai { get; init; }
+    /// <summary>Null when the host cannot check project files; then the voice coverage tools report that and simulations carry no voice paths.</summary>
+    public IProjectFiles? ProjectFiles { get; init; }
 }
 
 /// <summary>One MCP tool. Name is the MCP tool name and the bridge method name (prefix "dialog_").</summary>
@@ -72,4 +74,14 @@ public interface IDialogMcpTool
 public interface IDialogMcpToolContributor
 {
     IEnumerable<IDialogMcpTool> GetTools();
+}
+
+/// <summary>
+/// Read-only view of the game project's files, addressed by <c>res://</c> paths (the root is the project root, e.g. the folder
+/// with project.godot). Used to check that voice files exist. Implementations must never leave the project root.
+/// </summary>
+public interface IProjectFiles
+{
+    /// <summary>True when the file at <paramref name="resPath"/> exists. Malformed paths and paths that escape the root are simply false.</summary>
+    bool Exists(string resPath);
 }

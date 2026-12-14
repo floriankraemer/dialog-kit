@@ -142,7 +142,12 @@ public sealed class DialogSession : IDialogSession, ITranscriptWriter, IStepHost
     }
 
     /// <inheritdoc />
-    public DialogStep Refresh() => throw new NotImplementedException();
+    public DialogStep Refresh()
+    {
+        if (_current is null) throw new InvalidOperationException("The session has not been started.");
+        if (_finished || _current is EndStep) return _current;
+        return Render(_current.NodeId!, _generatedText);
+    }
 
     /// <inheritdoc />
     public DialogSnapshot Snapshot()
@@ -169,17 +174,24 @@ public sealed class DialogSession : IDialogSession, ITranscriptWriter, IStepHost
             _current = new EndStep(null, snapshot.Outcome);
             return;
         }
-        _nodeId = snapshot.NodeId;
+        Render(snapshot.NodeId, snapshot.CurrentGeneratedText);
+    }
+
+    /// <summary>Renders the resting step at <paramref name="nodeId"/> without events, effects, visits, transcript writes or AI calls.</summary>
+    private DialogStep Render(string nodeId, string? generatedText)
+    {
+        _nodeId = nodeId;
         var ctx = Context;
-        _current = _graph.FindNode(snapshot.NodeId) switch
+        _current = _graph.FindNode(nodeId) switch
         {
             LineNode l => StepRenderer.Line(l, ctx),
-            AiLineNode a => StepRenderer.AiLine(a, ctx, snapshot.CurrentGeneratedText),
+            AiLineNode a => StepRenderer.AiLine(a, ctx, generatedText),
             ChoiceNode c => StepRenderer.Choice(c, ctx, Conditions),
-            null => throw new DialogException($"Unknown node '{snapshot.NodeId}' in graph '{_graph.Id}'."),
+            null => throw new DialogException($"Unknown node '{nodeId}' in graph '{_graph.Id}'."),
             var other => throw new DialogException($"Node '{other.Id}' ({other.Kind}) is not a resting step."),
         };
-        _generatedText = snapshot.CurrentGeneratedText;
+        _generatedText = generatedText;
+        return _current;
     }
 
     private async Task<DialogStep> RunAsync(string? startNodeId, CancellationToken ct)

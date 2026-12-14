@@ -85,12 +85,12 @@ an unknown type is an error. All `next`, `to` and `default` values are node ids 
 
 | `type`    | Fields |
 |-----------|--------|
-| `line`    | `speaker` (character id, `player` or `narrator`; omitted = graph character), `text`, `next` |
-| `choice`  | `prompt` (optional text), `options` (array of options) |
+| `line`    | `speaker` (character id, `player` or `narrator`; omitted = graph character), `text`, `voice` (optional audio path), `next` |
+| `choice`  | `prompt` (optional text), `prompt_voice` (optional audio path), `options` (array of options) |
 | `branch`  | `routes`: array of `{ "if": <condition>, "to": id }`, evaluated in order; `default`: id used when no route matches |
 | `action`  | `effects`, `events`, `next` |
 | `jump`    | `graph` (omitted = this graph), `node` (omitted = entry node of the target graph) |
-| `ai_line` | `speaker`, `instruction`, `fallback` (text), `max_tokens` (omitted when 200), `next` |
+| `ai_line` | `speaker`, `instruction`, `fallback` (text), `voice` (optional audio path of the fallback), `max_tokens` (omitted when 200), `next` |
 | `end`     | `outcome` (free string), `events` |
 | `custom`  | `handler` (id of a registered node handler), `params`, `next` |
 
@@ -102,6 +102,7 @@ an unknown type is an error. All `next`, `to` and `default` values are node ids 
 |-------------------|-------|
 | `id`              | Required. Unique within the graph; once-only history and AI option matching use it. |
 | `text`            | Text shown to the player. |
+| `voice`           | Optional audio path of the option text. Omitted when null. |
 | `if`              | Condition. Omitted = always available. |
 | `visibility`      | `"hide"` (default, omitted) or `"show_disabled"`. Decides what happens when `if` fails. |
 | `disabled_reason` | Text shown for a disabled option. |
@@ -109,6 +110,10 @@ an unknown type is an error. All `next`, `to` and `default` values are node ids 
 | `events`          | Published when chosen. |
 | `to`              | Next node. Omitted ends the dialog. |
 | `once`            | `true` hides the option after the player chose it once. Omitted when false. |
+
+### Voice-over
+
+`voice` (line, `ai_line`, option) and `prompt_voice` (choice) are optional explicit audio paths for the text next to them; they may contain `{locale}`. They are omitted when null. Without them the audio file is found by convention from the text's localization key: `res://voice/{locale}/{key}` plus `.ogg`, `.wav` or `.mp3`. The pattern can use `{locale}`, `{key}`, `{speaker}`, `{graph}`, `{node}` and `{option}` and is set on the `ConventionVoiceResolver` that the game puts into `DialogServices.Voice`. Locales are tried as `de_AT`, `de`, then the fallback locale. Steps carry the result as `VoicePath`, `PromptVoicePath` and `PresentedOption.VoicePath` (null when there is no resolver or file). An `ai_line` is only voiced while its authored fallback is shown, never for generated text. Texts without a key can only be voiced through an explicit path.
 
 ## Character
 

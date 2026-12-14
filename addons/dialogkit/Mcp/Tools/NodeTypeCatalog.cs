@@ -12,14 +12,16 @@ internal static class NodeTypeCatalog
     private static readonly ParamSpec Comment = new("comment", ParamType.String, "Author note, never shown to players.", false);
     private static readonly ParamSpec Next = new("next", ParamType.NodeRef, "Id of the node that follows. Omit to end the dialog.", false);
     private static readonly ParamSpec Speaker = new("speaker", ParamType.String, "Character id, 'player' or 'narrator'. Omit for the graph's character.", false);
+    private static readonly ParamSpec Voice = new("voice", ParamType.String, "Explicit audio file of the text (may contain {locale}). Default: resolved from the text key. AI-generated text is never voiced.", false);
 
     public static IReadOnlyList<Entry> BuiltIns { get; } = new[]
     {
         Make(NodeKinds.Line, "A spoken line. Shows its text and continues at 'next'.",
-            Speaker, Text("text", "Line text: a string or {\"key\",\"text\"}.", true), Next),
+            Speaker, Text("text", "Line text: a string or {\"key\",\"text\"}.", true), Voice, Next),
         Make(NodeKinds.Choice, "The player picks one option.",
             Text("prompt", "Optional text shown above the options.", false),
-            new ParamSpec("options", ParamType.Any, "Array of options: {id, text, if, visibility (hide|show_disabled), disabled_reason, effects, events, to, once}.")),
+            new ParamSpec("prompt_voice", ParamType.String, "Explicit audio file of the prompt (may contain {locale}). Default: resolved from the prompt key.", false),
+            new ParamSpec("options", ParamType.Any, "Array of options: {id, text, voice, if, visibility (hide|show_disabled), disabled_reason, effects, events, to, once}.")),
         Make(NodeKinds.Branch, "Invisible routing: the first route whose condition holds wins, else 'default'.",
             new ParamSpec("routes", ParamType.Any, "Array of {\"if\": <condition>, \"to\": node id}, evaluated in order."),
             new ParamSpec("default", ParamType.NodeRef, "Node used when no route matches.", false)),
@@ -33,6 +35,7 @@ internal static class NodeTypeCatalog
             Speaker,
             new ParamSpec("instruction", ParamType.String, "What the line should achieve."),
             Text("fallback", "Text used when no AI is available or it fails.", true),
+            Voice,
             new ParamSpec("max_tokens", ParamType.Integer, "Upper bound for the generated line.", false) { Default = 200 }, Next),
         Make(NodeKinds.End, "Ends the dialog with an optional outcome and events.",
             new ParamSpec("outcome", ParamType.String, "Free outcome id the game can react to.", false),

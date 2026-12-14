@@ -30,6 +30,8 @@ internal sealed class SimulationTools
                     ("name", ToolSchema.String("Variable name.")),
                     ("value", new JsonObject { ["description"] = "Any JSON value." })))),
                 ("locale", ToolSchema.String("Locale code, e.g. en.")),
+                ("voice_pattern", ToolSchema.String("Voice file pattern with {locale}, {key}, {speaker}, {graph}, {node}, {option}. Default res://voice/{locale}/{key}.")),
+                ("voice_fallback_locale", ToolSchema.String("Locale tried last when a voice file is missing in the current one.")),
                 ("reset", ToolSchema.Boolean("Clear the whole context before applying the other values."))),
             false, (a, _) => SetContext(a));
 
@@ -53,6 +55,11 @@ internal sealed class SimulationTools
                 var option = a.Str("option");
                 return StepResult(Blocking.Run(() => Started().ChooseAsync(option)));
             });
+
+        yield return DelegateTool.Define("sim_refresh",
+            "Re-renders the current step against the current simulated state (conditions, placeholders, voice) without effects, events, visits or AI calls, and returns it. Use it after dialog_sim_set_context changed quests, standing or variables while a step is shown.",
+            ToolSchema.Object(null), false,
+            (_, _) => StepResult(Started().Refresh()));
 
         yield return DelegateTool.Define("sim_state",
             "Shows the current step, the transcript, the published events and the context values of the simulation.",
@@ -96,6 +103,8 @@ internal sealed class SimulationTools
         if (reset) _session.Reset();
         foreach (var step in apply) step();
         if (newLocale is not null) _session.Locale = newLocale;
+        if (a.OptStr("voice_pattern") is { Length: > 0 } pattern) _session.VoicePattern = pattern;
+        if (a.OptStr("voice_fallback_locale") is { Length: > 0 } fallback) _session.VoiceFallbackLocale = fallback;
 
         return new JsonObject { ["locale"] = _session.Locale, ["context"] = ContextJson() };
     }
@@ -103,6 +112,9 @@ internal sealed class SimulationTools
     private JsonObject Start(string graphId, string? nodeId, DialogToolContext ctx)
     {
         _session.UseContent(ContentAccess.Load(ctx).Database);
+        _session.Simulator.Voice = ctx.ProjectFiles is { } files
+            ? new ConventionVoiceResolver(files.Exists, _session.VoicePattern ?? ConventionVoiceResolver.DefaultPattern, _session.VoiceFallbackLocale)
+            : null;
         var step = Blocking.Run(() => _session.Simulator.StartAsync(graphId, nodeId));
         return StepResult(step);
     }
@@ -140,21 +152,31 @@ internal sealed class SimulationTools
         return json;
     }
 
-    /// <summary>Renders a step: kind line, choice or end plus its fields.</summary>
-    internal static JsonObject StepJson(DialogStep step) => step switch
+    /// <summary>Renders a step: kind line, choice or end plus its fields. Voice paths appear as <c>voice</c> / <c>prompt_voice</c> when present.</summary>
+    internal static JsonObject StepJson(DialogStep step)
     {
-        LineStep l => new JsonObject { ["kind"] = "line", ["node"] = l.NodeId, ["speaker"] = l.SpeakerId, ["text"] = l.Text, ["ai_generated"] = l.IsAiGenerated },
-        ChoiceStep c => new JsonObject
+        switch (step)
         {
-            ["kind"] = "choice", ["node"] = c.NodeId, ["prompt"] = c.Prompt,
-            ["options"] = new JsonArray(c.Options.Select(o => (JsonNode?)new JsonObject
-            {
-                ["id"] = o.Id, ["text"] = o.Text, ["enabled"] = o.Enabled, ["reason"] = o.DisabledReason,
-            }).ToArray()),
-        },
-        EndStep e => new JsonObject { ["kind"] = "end", ["node"] = e.NodeId, ["outcome"] = e.Outcome },
-        _ => new JsonObject { ["kind"] = "unknown", ["node"] = step.NodeId },
-    };
+            case LineStep l:
+                var line = new JsonObject { ["kind"] = "line", ["node"] = l.NodeId, ["speaker"] = l.SpeakerId, ["text"] = l.Text, ["ai_generated"] = l.IsAiGenerated };
+                if (l.VoicePath is not null) line["voice"] = l.VoicePath;
+                return line;
+            case ChoiceStep c:
+                var choice = new JsonObject { ["kind"] = "choice", ["node"] = c.NodeId, ["prompt"] = c.Prompt };
+                if (c.PromptVoicePath is not null) choice["prompt_voice"] = c.PromptVoicePath;
+                choice["options"] = new JsonArray(c.Options.Select(o =>
+                {
+                    var option = new JsonObject { ["id"] = o.Id, ["text"] = o.Text, ["enabled"] = o.Enabled, ["reason"] = o.DisabledReason };
+                    if (o.VoicePath is not null) option["voice"] = o.VoicePath;
+                    return (JsonNode?)option;
+                }).ToArray());
+                return choice;
+            case EndStep e:
+                return new JsonObject { ["kind"] = "end", ["node"] = e.NodeId, ["outcome"] = e.Outcome };
+            default:
+                return new JsonObject { ["kind"] = "unknown", ["node"] = step.NodeId };
+        }
+    }
 
     private static IEnumerable<KeyValuePair<string, JsonNode?>> Entries(ToolArgs a, string name) => a.Raw(name) switch
     {

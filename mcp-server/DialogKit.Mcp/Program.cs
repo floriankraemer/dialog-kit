@@ -10,7 +10,7 @@ namespace DialogKit.McpServer;
 
 /// <summary>
 /// Stdio MCP server for DialogKit. Environment: DIALOGKIT_MCP_PORT (forward to the editor bridge) or DIALOGKIT_CONTENT_DIR
-/// (work on a content folder), DIALOGKIT_EXTENSIONS (local mode only: assembly paths separated by ';' or the platform path separator;
+/// (work on a content folder), DIALOGKIT_PROJECT_DIR (root that res:// voice paths map to; default: the nearest folder above the content folder with a project.godot, else the content folder's parent), DIALOGKIT_EXTENSIONS (local mode only: assembly paths separated by ';' or the platform path separator;
 /// only paths the user configured here are loaded, never paths from tool arguments), DIALOGKIT_AI_PROVIDER and its settings. Stdout carries protocol messages only; logs go to stderr.
 /// </summary>
 internal static class Program
@@ -18,6 +18,7 @@ internal static class Program
     private const string PortVariable = "DIALOGKIT_MCP_PORT";
     private const string ContentVariable = "DIALOGKIT_CONTENT_DIR";
     private const string ExtensionsVariable = "DIALOGKIT_EXTENSIONS";
+    private const string ProjectVariable = "DIALOGKIT_PROJECT_DIR";
 
     private static int Main()
     {
@@ -63,9 +64,20 @@ internal static class Program
                 Workspace = new FileSystemWorkspace(contentDir),
                 Registry = registry,
                 Ai = AiProviderFactory.FromEnvironment(),
+                ProjectFiles = new FileSystemProjectFiles(ResolveProjectDir(contentDir, Environment.GetEnvironmentVariable(ProjectVariable))),
             },
             contributors: loaded.Extensions.OfType<IDialogMcpToolContributor>());
         return new LocalBackend(host);
+    }
+
+    /// <summary>The folder <c>res://</c> maps to: the configured one, else the nearest ancestor of the content folder holding project.godot, else the content folder's parent.</summary>
+    internal static string ResolveProjectDir(string contentDir, string? configured)
+    {
+        if (!string.IsNullOrWhiteSpace(configured)) return Path.GetFullPath(configured);
+        var content = Path.GetFullPath(contentDir);
+        for (var dir = new DirectoryInfo(content); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "project.godot"))) return dir.FullName;
+        return Directory.GetParent(content.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))?.FullName ?? content;
     }
 
     /// <summary>Splits a path list on ';' and the platform path separator; blank entries are dropped.</summary>

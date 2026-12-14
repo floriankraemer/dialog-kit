@@ -74,10 +74,12 @@ internal static class ContentJsonWriter
             case LineNode l:
                 PutOpt(o, "speaker", l.Speaker);
                 o["text"] = Text(l.Text);
+                PutOpt(o, "voice", l.Voice);
                 PutOpt(o, "next", l.Next);
                 break;
             case ChoiceNode c:
                 if (c.Prompt is not null) o["prompt"] = Text(c.Prompt);
+                PutOpt(o, "prompt_voice", c.PromptVoice);
                 o["options"] = new JsonArray(c.Options.Select(x => (JsonNode?)Option(x)).ToArray());
                 break;
             case BranchNode b:
@@ -97,6 +99,7 @@ internal static class ContentJsonWriter
                 PutOpt(o, "speaker", ai.Speaker);
                 o["instruction"] = ai.Instruction;
                 if (!ai.Fallback.IsEmpty) o["fallback"] = Text(ai.Fallback);
+                PutOpt(o, "voice", ai.Voice);
                 if (ai.MaxTokens != 200) o["max_tokens"] = ai.MaxTokens;
                 PutOpt(o, "next", ai.Next);
                 break;
@@ -121,6 +124,7 @@ internal static class ContentJsonWriter
         var o = new JsonObject { ["id"] = x.Id, ["text"] = Text(x.Text) };
         if (x.Condition is not null) o["if"] = Condition(x.Condition);
         if (x.Visibility == OptionVisibility.ShowDisabled) o["visibility"] = "show_disabled";
+        PutOpt(o, "voice", x.Voice);
         if (x.DisabledReason is not null) o["disabled_reason"] = Text(x.DisabledReason);
         PutEffects(o, x.Effects);
         PutEvents(o, x.Events);

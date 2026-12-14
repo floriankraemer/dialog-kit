@@ -22,6 +22,7 @@ public static class DialogToolCatalog
         tools.AddRange(IntrospectionTools.Create());
         tools.AddRange(new SimulationTools(session).Create());
         tools.AddRange(LocalizationTools.Create());
+        tools.AddRange(VoiceTools.Create());
         tools.AddRange(new AiTools(session).Create());
         tools.AddRange(EditorTools.Create());
         return tools;
