@@ -41,8 +41,11 @@ public class TestDemoScene
             t.Eq(demo.LastOutcome, "goodbye", "dialog ended with outcome");
             t.Eq(demo.ChoicesBox.GetChildCount(), 0, "no choices after end");
 
+            var voices = new System.Collections.Generic.List<string>();
+            demo.Runner.VoiceRequested += path => voices.Add(path);
             demo.SetLocale("de");
             demo.StartTalk("old_fenn");
+            t.Check(voices.Contains("res://demo/voice/de/dlg.fenn_main.greet.wav"), "german greeting voice requested");
             t.Eq(demo.SpeakerLabel.Text, "Der alte Fenn", "german speaker name");
             t.Check(demo.LineLabel.Text.StartsWith("Hmpf"), "german line");
             t.Eq(demo.LastError, "", "no runner errors");
@@ -53,6 +56,22 @@ public class TestDemoScene
         {
             demo.GetParent().RemoveChild(demo);
             demo.Free();
+        }
+    }
+}
+
+/// <summary>Integration test: the demo resolves real voice files per locale through the engine.</summary>
+public class TestDemoVoice
+{
+    public void Run(T t)
+    {
+        foreach (var locale in new[] { "en", "de" })
+        {
+            var game = DemoGame.GameHost.Create();
+            var session = game.Engine.CreateSessionForCharacter(DemoGame.GameHost.PlayerId, "old_fenn", locale);
+            var step = session.StartAsync().GetAwaiter().GetResult();
+            var line = step as DialogKit.Core.LineStep;
+            t.Eq(line?.VoicePath, $"res://demo/voice/{locale}/dlg.fenn_main.greet.wav", $"fenn greeting voice ({locale})");
         }
     }
 }
