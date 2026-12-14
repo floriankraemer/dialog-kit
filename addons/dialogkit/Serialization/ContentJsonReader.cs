@@ -110,11 +110,11 @@ internal static class ContentJsonReader
         switch (type)
         {
             case NodeKinds.Line:
-                return new LineNode { Id = id, Comment = comment, Speaker = r.OptString("speaker"), Text = OptText(r, "text") ?? LocalizedText.Empty, Next = r.OptString("next") };
+                return new LineNode { Id = id, Comment = comment, Speaker = r.OptString("speaker"), Text = OptText(r, "text") ?? LocalizedText.Empty, Voice = r.OptString("voice"), Next = r.OptString("next") };
             case NodeKinds.Choice:
                 return new ChoiceNode
                 {
-                    Id = id, Comment = comment, Prompt = OptText(r, "prompt"),
+                    Id = id, Comment = comment, Prompt = OptText(r, "prompt"), PromptVoice = r.OptString("prompt_voice"),
                     Options = r.Array("options").Select(e => Option(JsonNodeReader.Of(e.Node, e.Path))).ToList(),
                 };
             case NodeKinds.Branch:
@@ -131,7 +131,7 @@ internal static class ContentJsonReader
                 return new AiLineNode
                 {
                     Id = id, Comment = comment, Speaker = r.OptString("speaker"), Instruction = r.OptString("instruction") ?? "",
-                    Fallback = OptText(r, "fallback") ?? LocalizedText.Empty, MaxTokens = r.Int("max_tokens", 200), Next = r.OptString("next"),
+                    Fallback = OptText(r, "fallback") ?? LocalizedText.Empty, MaxTokens = r.Int("max_tokens", 200), Voice = r.OptString("voice"), Next = r.OptString("next"),
                 };
             case NodeKinds.End:
                 return new EndNode { Id = id, Comment = comment, Outcome = r.OptString("outcome"), Events = Events(r) };
@@ -163,6 +163,7 @@ internal static class ContentJsonReader
             DisabledReason = OptText(r, "disabled_reason"),
             Effects = Effects(r),
             Events = Events(r),
+            Voice = r.OptString("voice"),
             Target = r.OptString("to"),
             OnceOnly = r.Bool("once", false),
         };

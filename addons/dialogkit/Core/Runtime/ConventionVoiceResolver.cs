@@ -31,5 +31,52 @@ public sealed class ConventionVoiceResolver : IVoiceResolver
     public string? FallbackLocale { get; }
     public IReadOnlyList<string> Extensions { get; }
 
-    public string? Resolve(VoiceRequest request) => throw new NotImplementedException();
+    public string? Resolve(VoiceRequest request)
+    {
+        var pattern = request.Override ?? Pattern;
+        if (request.Override is null && request.TextKey.Length == 0) return null;
+        var hasExtension = HasExtension(pattern);
+        var tried = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var locale in Locales(request.Locale))
+        {
+            var path = Fill(pattern, request, locale);
+            if (hasExtension)
+            {
+                if (tried.Add(path) && _exists(path)) return path;
+                continue;
+            }
+            foreach (var extension in Extensions)
+            {
+                var candidate = path + extension;
+                if (tried.Add(candidate) && _exists(candidate)) return candidate;
+            }
+        }
+        return null;
+    }
+
+    private IEnumerable<string> Locales(string locale)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (locale.Length > 0 && seen.Add(locale)) yield return locale;
+        var cut = locale.IndexOfAny(new[] { '_', '-' });
+        if (cut > 0 && seen.Add(locale[..cut])) yield return locale[..cut];
+        if (!string.IsNullOrEmpty(FallbackLocale) && seen.Add(FallbackLocale)) yield return FallbackLocale;
+        if (seen.Count == 0) yield return "";
+    }
+
+    /// <summary>True when the last path segment of the raw pattern ends in a file extension (tokens never contain a dot).</summary>
+    private static bool HasExtension(string pattern)
+    {
+        var name = pattern[(pattern.LastIndexOf('/') + 1)..];
+        var dot = name.LastIndexOf('.');
+        return dot >= 0 && dot < name.Length - 1 && name.IndexOf('}', dot) < 0;
+    }
+
+    private static string Fill(string pattern, VoiceRequest r, string locale) => pattern
+        .Replace("{locale}", locale)
+        .Replace("{key}", r.TextKey)
+        .Replace("{speaker}", r.SpeakerId)
+        .Replace("{graph}", r.GraphId)
+        .Replace("{node}", r.NodeId)
+        .Replace("{option}", r.OptionId ?? "");
 }
