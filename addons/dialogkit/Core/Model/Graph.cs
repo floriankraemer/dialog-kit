@@ -64,6 +64,8 @@ public sealed record LineNode : DialogNode
     public override string Kind => NodeKinds.Line;
     public string? Speaker { get; init; }
     public LocalizedText Text { get; init; } = LocalizedText.Empty;
+    /// <summary>Explicit audio file for this text (may contain <c>{locale}</c>). Null = resolved from the text key by <see cref="IVoiceResolver"/>.</summary>
+    public string? Voice { get; init; }
     public string? Next { get; init; }
 }
 
@@ -72,6 +74,8 @@ public sealed record ChoiceNode : DialogNode
 {
     public override string Kind => NodeKinds.Choice;
     public LocalizedText? Prompt { get; init; }
+    /// <summary>Explicit audio file for the prompt (may contain <c>{locale}</c>). Null = resolved from the prompt key.</summary>
+    public string? PromptVoice { get; init; }
     public IReadOnlyList<DialogOption> Options { get; init; } = Array.Empty<DialogOption>();
 }
 
@@ -112,6 +116,8 @@ public sealed record AiLineNode : DialogNode
     /// <summary>Used when no AI is configured, it fails or it times out. Must be authored.</summary>
     public LocalizedText Fallback { get; init; } = LocalizedText.Empty;
     public int MaxTokens { get; init; } = 200;
+    /// <summary>Explicit audio file for the fallback text (may contain <c>{locale}</c>). Generated lines have no voice.</summary>
+    public string? Voice { get; init; }
     public string? Next { get; init; }
 }
 
@@ -155,6 +161,8 @@ public sealed record DialogOption
     public string? Target { get; init; }
     /// <summary>When true the option disappears after the player chose it once (per player).</summary>
     public bool OnceOnly { get; init; }
+    /// <summary>Explicit audio file for the option text (may contain <c>{locale}</c>). Null = resolved from the text key by <see cref="IVoiceResolver"/>.</summary>
+    public string? Voice { get; init; }
 }
 
 /// <summary>A game event declared in content. Name is free, e.g. "shop.open" or "quest.reward".</summary>

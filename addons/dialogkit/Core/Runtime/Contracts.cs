@@ -25,6 +25,8 @@ public sealed record DialogServices
     public Action<Exception>? OnListenerError { get; init; }
     /// <summary>Game-specific placeholder values, applied after <see cref="DefaultTextArguments"/> (later providers win).</summary>
     public IReadOnlyList<ITextArgumentsProvider> TextArguments { get; init; } = Array.Empty<ITextArgumentsProvider>();
+    /// <summary>Optional. Finds the audio file for a shown text. Null = steps carry no voice paths.</summary>
+    public IVoiceResolver? Voice { get; init; }
 }
 
 /// <summary>Everything a handler may look at while a dialog runs.</summary>
@@ -50,13 +52,14 @@ public sealed record TranscriptEntry(string SpeakerId, string Text, string NodeI
 /// <summary>What the UI must show now.</summary>
 public abstract record DialogStep(string? NodeId);
 
-/// <summary>A line to display; call Advance to continue.</summary>
-public sealed record LineStep(string NodeId, string SpeakerId, string Text, bool IsAiGenerated) : DialogStep(NodeId);
+/// <summary>A line to display; call Advance to continue. VoicePath is the resolved audio file, or null (no resolver, no file, AI text).</summary>
+public sealed record LineStep(string NodeId, string SpeakerId, string Text, bool IsAiGenerated, string? VoicePath = null) : DialogStep(NodeId);
 
-public sealed record PresentedOption(string Id, string Text, bool Enabled, string? DisabledReason);
+/// <summary>An option as shown. VoicePath is the resolved audio file of its text, or null.</summary>
+public sealed record PresentedOption(string Id, string Text, bool Enabled, string? DisabledReason, string? VoicePath = null);
 
-/// <summary>Options to pick from; call Choose with an enabled option id.</summary>
-public sealed record ChoiceStep(string NodeId, string? Prompt, IReadOnlyList<PresentedOption> Options) : DialogStep(NodeId);
+/// <summary>Options to pick from; call Choose with an enabled option id. PromptVoicePath is the prompt's audio file, or null.</summary>
+public sealed record ChoiceStep(string NodeId, string? Prompt, IReadOnlyList<PresentedOption> Options, string? PromptVoicePath = null) : DialogStep(NodeId);
 
 /// <summary>The dialog is over.</summary>
 public sealed record EndStep(string? NodeId, string? Outcome) : DialogStep(NodeId);
@@ -94,6 +97,13 @@ public interface IDialogSession
     Task<DialogStep> AdvanceAsync(CancellationToken ct = default);
     /// <summary>Chooses an enabled option of the current <see cref="ChoiceStep"/>. Throws on invalid ids.</summary>
     Task<DialogStep> ChooseAsync(string optionId, CancellationToken ct = default);
+    /// <summary>
+    /// Re-renders the current step against the current game state (conditions, placeholders, voice) without
+    /// running effects, publishing events, recording visits or calling the AI. Use it after an external event changed
+    /// state while a step is shown. Returns the new current step; an <see cref="EndStep"/> is returned unchanged.
+    /// Throws <see cref="InvalidOperationException"/> before start.
+    /// </summary>
+    DialogStep Refresh();
     DialogSnapshot Snapshot();
 }
 

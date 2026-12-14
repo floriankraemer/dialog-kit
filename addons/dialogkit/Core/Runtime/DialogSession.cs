@@ -142,6 +142,9 @@ public sealed class DialogSession : IDialogSession, ITranscriptWriter, IStepHost
     }
 
     /// <inheritdoc />
+    public DialogStep Refresh() => throw new NotImplementedException();
+
+    /// <inheritdoc />
     public DialogSnapshot Snapshot()
     {
         if (_current is null) throw new InvalidOperationException("The session has not been started.");

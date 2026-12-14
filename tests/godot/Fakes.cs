@@ -44,6 +44,7 @@ public sealed class FakeSession : IDialogSession
     public Task<DialogStep> StartAsync(string? nodeId = null, CancellationToken ct = default) => Next();
     public Task<DialogStep> AdvanceAsync(CancellationToken ct = default) => Next();
     public Task<DialogStep> ChooseAsync(string optionId, CancellationToken ct = default) { LastChosen = optionId; return Next(); }
+    public DialogStep Refresh() => Current ?? throw new InvalidOperationException("Not started.");
     public DialogSnapshot Snapshot() => new(SessionId, PlayerId, "g", null, null, Locale, Array.Empty<TranscriptEntry>());
 }
 

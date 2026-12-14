@@ -103,6 +103,15 @@ public interface IRandomSource
 
 #region Localization
 
+/// <summary>What a voice lookup is about. TextKey is the localization key; Override the node's explicit voice path, if any.</summary>
+public sealed record VoiceRequest(string TextKey, string Locale, string SpeakerId, string GraphId, string NodeId, string? OptionId = null, string? Override = null);
+
+/// <summary>Finds the audio file for a shown text in a locale. Returns null when there is none.</summary>
+public interface IVoiceResolver
+{
+    string? Resolve(VoiceRequest request);
+}
+
 public interface ILocalizer
 {
     /// <summary>
