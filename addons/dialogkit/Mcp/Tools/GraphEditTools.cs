@@ -15,7 +15,7 @@ namespace DialogKit.Mcp;
 internal static class GraphEditTools
 {
     private const string GraphArg = "Id of the dialog graph to edit.";
-    private const string NodeFormat = "Node JSON as in the dialog file format (see docs/data-format.md). Text fields accept a plain string or {\"key\",\"text\"}.";
+    private const string NodeFormat = "Node JSON as in the dialog file format (see docs/data-format.md). Text fields accept a plain string or {\"key\",\"text\"}. Voice-over: line and ai_line take \"voice\", choice takes \"prompt_voice\" (explicit audio path, may contain {locale}; otherwise resolved from the text key).";
 
     public static IEnumerable<IDialogMcpTool> Create()
     {
@@ -79,7 +79,7 @@ internal static class GraphEditTools
             ToolSchema.Object(new[] { "graph", "choice" },
                 ("graph", ToolSchema.String(GraphArg)),
                 ("choice", ToolSchema.String("Id of the choice node.")),
-                ("option", ToolSchema.FreeObject("Option JSON: id, text, if, visibility, disabled_reason, effects, events, to, once."))),
+                ("option", ToolSchema.FreeObject("Option JSON: id, text, voice (audio path override, may contain {locale}), if, visibility, disabled_reason, effects, events, to, once."))),
             (a, e) =>
             {
                 var option = a.OptObj("option");

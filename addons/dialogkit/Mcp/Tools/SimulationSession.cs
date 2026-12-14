@@ -40,6 +40,12 @@ public sealed class SimulationSession : IDisposable
     /// <summary>Configured quest states by quest id.</summary>
     public IDictionary<string, QuestState> Quests { get; } = new SortedDictionary<string, QuestState>(StringComparer.Ordinal);
 
+    /// <summary>Voice file pattern (see ConventionVoiceResolver); null = the default pattern.</summary>
+    public string? VoicePattern { get; set; }
+
+    /// <summary>Locale tried last when looking for voice files.</summary>
+    public string? VoiceFallbackLocale { get; set; }
+
     /// <summary>Locale of simulated text and generated lines.</summary>
     public string Locale
     {
@@ -76,6 +82,8 @@ public sealed class SimulationSession : IDisposable
         Standing.Clear();
         FactionStanding.Clear();
         Quests.Clear();
+        VoicePattern = null;
+        VoiceFallbackLocale = null;
         _simulator = Create();
         _simulator.Locale = locale;
     }

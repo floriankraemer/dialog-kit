@@ -65,7 +65,8 @@ public class DialogToolHostTests
             "list_content", "get_character", "upsert_character", "get_faction", "upsert_faction", "get_dialog", "upsert_dialog", "delete_content",
             "add_node", "update_node", "remove_node", "rename_node", "connect", "add_option", "update_option", "remove_option", "set_entry", "auto_layout",
             "list_condition_types", "list_effect_types", "list_node_types", "validate", "describe_graph",
-            "sim_set_context", "sim_start", "sim_advance", "sim_choose", "sim_state",
+            "sim_set_context", "sim_start", "sim_advance", "sim_choose", "sim_refresh", "sim_state",
+            "missing_voice", "export_voice_script",
             "export_localization", "missing_translations", "build_persona_prompt", "ai_generate_line",
             "editor_status", "editor_open", "editor_focus_node", "editor_undo", "editor_redo",
         };

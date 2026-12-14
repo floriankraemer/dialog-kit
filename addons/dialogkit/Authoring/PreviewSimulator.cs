@@ -44,6 +44,9 @@ public sealed class PreviewSimulator : IDisposable
         Rebuild();
     }
 
+    /// <summary>Optional voice resolver given to the session; applies to the next start.</summary>
+    public IVoiceResolver? Voice { get; set; }
+
     /// <summary>Locale used for text; applies to the next start.</summary>
     public string Locale { get; set; } = "en";
 
@@ -110,6 +113,9 @@ public sealed class PreviewSimulator : IDisposable
 
     public Task<DialogStep> ChooseAsync(string optionId, CancellationToken ct = default) => Started().ChooseAsync(optionId, ct);
 
+    /// <summary>Re-renders the current step against the current context (see <see cref="IDialogSession.Refresh"/>).</summary>
+    public DialogStep Refresh() => Started().Refresh();
+
     /// <summary>Drops the session, transcript and event log. Configured context values are kept.</summary>
     public void Reset() => Rebuild();
 
@@ -160,6 +166,7 @@ public sealed class PreviewSimulator : IDisposable
             Standing = new StandingService(_standingStore, new WeightedStandingPolicy(), StandingTiers.Default, _content.GetFaction),
             Quests = _questService,
             Variables = _variableStore,
+            Voice = Voice,
         };
         _engine = new DialogEngine(services);
         Events = new EventLog(services.Events);

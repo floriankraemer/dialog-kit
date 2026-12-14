@@ -62,13 +62,27 @@ A host keeps one simulation (`PreviewSimulator`). The context you set stays unti
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `dialog_sim_set_context` | `standing` (`{character: number}`), `factions` (`{faction: number}`), `quests` (`{quest: not_started\|active\|completed\|failed}`), `objectives` (`{quest: {objective: bool}}`), `variables` (list of `{scope, name, value}`; scope is `global`, `player`, `character` or `dialog`), `locale`, `reset` | `locale`, `context` (summary keys such as `standing.mara`, `quest.q1`, `var.global.flag`) |
+| `dialog_sim_set_context` | `standing` (`{character: number}`), `factions` (`{faction: number}`), `quests` (`{quest: not_started\|active\|completed\|failed}`), `objectives` (`{quest: {objective: bool}}`), `variables` (list of `{scope, name, value}`; scope is `global`, `player`, `character` or `dialog`), `locale`, `voice_pattern`, `voice_fallback_locale`, `reset` | `locale`, `context` (summary keys such as `standing.mara`, `quest.q1`, `var.global.flag`) |
 | `dialog_sim_start` | `graph`*, `node` | `step`, `finished` |
 | `dialog_sim_advance` | none | `step`, `finished` |
 | `dialog_sim_choose` | `option`* | `step`, `finished` |
+| `dialog_sim_refresh` | none | `step`, `finished` |
 | `dialog_sim_state` | none | `started`, `finished`, `step`, `transcript`, `events`, `context`, `locale` |
 
-A step has `kind`: `line` (`node`, `speaker`, `text`, `ai_generated`), `choice` (`node`, `prompt`, `options` with `id`, `text`, `enabled`, `reason`) or `end` (`node`, `outcome`). `sim_start` loads the latest content on every call. AI lines use the configured provider and fall back to their authored text without one.
+A step has `kind`: `line` (`node`, `speaker`, `text`, `ai_generated`, `voice`), `choice` (`node`, `prompt`, `prompt_voice`, `options` with `id`, `text`, `enabled`, `reason`, `voice`) or `end` (`node`, `outcome`). `voice` and `prompt_voice` are the resolved audio files and only appear when a file exists; they need a host with project files (see [Voice](#voice)). `dialog_sim_refresh` re-renders the current step against the current simulated state (after `dialog_sim_set_context` changed a quest or variable) without effects, events, visits or AI calls; AI-generated text stays. `sim_start` loads the latest content on every call. AI lines use the configured provider and fall back to their authored text without one.
+
+### Voice
+
+| Tool | Read-only | Arguments | Result |
+| --- | --- | --- | --- |
+| `dialog_missing_voice` | yes | `locales`* (list), `pattern`, `fallback_locale`, `dialog_id` | `pattern`, `locales`, `total`, `counts` (missing texts per locale), `missing` (list of `key`, `speaker`, `graph`, `node`, `option`, `text`, `locales`) |
+| `dialog_export_voice_script` | yes | `locale`*, `dialog_id`, `pattern` | `locale`, `count`, `translated`, `csv` |
+
+Both tools look at every voiced text: line text, `ai_line` fallback, choice prompt and option text. Speakers follow the runtime: the node speaker, else the graph character, else `narrator`; options are spoken by `player`. Files are found like at runtime by `ConventionVoiceResolver`: the pattern (default `res://voice/{locale}/{key}`) gets the tokens `{locale}`, `{key}`, `{speaker}`, `{graph}`, `{node}`, `{option}`; the locale order is the locale, its language part (`de_AT`, then `de`), then the fallback locale; `.ogg`, `.wav` and `.mp3` are tried unless the pattern ends in an extension. A `voice` / `prompt_voice` field on a node or option replaces the pattern for that text. Texts without a key and without a `voice` field are listed as missing everywhere; run `dialog_export_localization` first.
+
+`dialog_export_voice_script` returns CSV text with the columns `key,speaker,graph,node,option,text,voice_path`. The text comes from the localization CSV (`i18n/dialog.csv`) when it exists, else it is the authored text (`translated` tells which). `voice_path` is the existing audio file, or the place where the recording belongs.
+
+File checks go through `IProjectFiles` (`DialogToolContext.ProjectFiles`): `res://` maps to the project root, only plain segments are accepted (no `..`, `.`, empty segments, drive letters or backslashes), the resolved path must stay below the root, and reparse points are not followed. Without it `dialog_missing_voice` fails with a message and simulation steps carry no voice paths. The stdio server sets the root from `DIALOGKIT_PROJECT_DIR`; if that is unset it uses the nearest folder above `DIALOGKIT_CONTENT_DIR` that holds a `project.godot`, else the parent of the content folder. The Godot bridges provide their own `IProjectFiles` (the project's `res://`).
 
 ### Localization
 
@@ -185,6 +199,7 @@ Environment variables:
 | Variable | Meaning |
 | --- | --- |
 | `DIALOGKIT_CONTENT_DIR` | Content root for local mode. Writes never leave this folder |
+| `DIALOGKIT_PROJECT_DIR` | Local mode: the folder `res://` voice paths map to (see [Voice](#voice)). Default: the nearest folder above the content folder with a `project.godot`, else the content folder's parent. Read-only |
 | `DIALOGKIT_MCP_PORT` | Port of a bridge. For the stdio server: forward calls to it. For Godot (editor plugin, runtime bridge): listen on it. Unset or 0: off |
 | `DIALOGKIT_EXTENSIONS` | Local mode only: paths of extension assemblies (`.dll`) separated by `;` or the platform path separator. Loaded at startup, they add handlers and MCP tools. Loading runs code, so list only trusted files. Ignored in editor mode, where the project setting `dialogkit/extensions` decides. See [extending.md](extending.md) |
 | `DIALOGKIT_AI_PROVIDER` | `anthropic`, `ollama` or `mock`. See [ai.md](ai.md) |
@@ -197,6 +212,7 @@ To work with a live editor, add `"DIALOGKIT_MCP_PORT": "<port>"` to `env`.
 - Bridges listen on `127.0.0.1` only and are off by default. The server never opens a listening socket; `BridgeClient` only connects to `127.0.0.1`.
 - Writes are confined to the content root. Content ids must pass `ContentIds` (a-z, 0-9, `-`, `_`, `.`), so a tool cannot reach outside the root through a crafted id. Auxiliary files (the translation CSV) must be relative paths with `/` separators, made of valid id segments (no `..`, no drive letters, no empty segments), ending in `.csv` or `.json`. `FileSystemWorkspace` checks the resolved path again and writes through a temporary file that is moved into place.
 - API keys come only from environment variables. They are never logged, stored or returned by tools.
+- Voice file checks are read-only and confined to the project root (`FileSystemProjectFiles`); they only answer whether a file exists.
 - Tools marked read-only do not change content. A client can use that to ask for approval only on writes. `dialog_export_localization` writes files and is not marked read-only.
 - Loopback is not authentication. Any local process can connect to an enabled bridge. Turn it on only while you work.
 - `dialog_ai_generate_line` can spend money on cloud providers. Use `mock` or `ollama` for experiments.
