@@ -43,6 +43,9 @@ public sealed class StandingService : IStandingService
     /// <inheritdoc />
     public IReadOnlyList<StandingTier> Tiers => _tiers;
 
+    /// <summary>The store this service reads and writes; <see cref="DialogSaveState"/> uses it to save standing.</summary>
+    public IStandingStore Store => _store;
+
     /// <inheritdoc />
     public double GetPersonal(string playerId, string characterId) => _store.GetCharacter(playerId, characterId);
 
