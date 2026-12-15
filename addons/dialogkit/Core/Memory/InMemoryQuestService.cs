@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DialogKit.Core;
 
@@ -7,7 +9,7 @@ namespace DialogKit.Core;
 /// <see cref="QuestState.NotStarted"/>. <see cref="Start"/> and <see cref="Advance"/> only move NotStarted to Active,
 /// so finished quests are never reopened.
 /// </summary>
-public sealed class InMemoryQuestService : IQuestService
+public sealed class InMemoryQuestService : IQuestService, IExportableState<QuestSaveData>
 {
     private readonly Dictionary<(string Player, string Quest), QuestState> _states = new();
     private readonly HashSet<(string Player, string Quest, string Objective)> _completedObjectives = new();
@@ -51,5 +53,22 @@ public sealed class InMemoryQuestService : IQuestService
     private void ActivateIfNotStarted(string playerId, string questId)
     {
         if (GetState(playerId, questId) == QuestState.NotStarted) Set(playerId, questId, QuestState.Active);
+    }
+
+    /// <inheritdoc />
+    public QuestSaveData ExportState() => new(
+        _states.OrderBy(k => k.Key.Player, StringComparer.Ordinal).ThenBy(k => k.Key.Quest, StringComparer.Ordinal)
+            .Select(k => new QuestStateEntry(k.Key.Player, k.Key.Quest, k.Value)).ToList(),
+        _completedObjectives.OrderBy(k => k.Player, StringComparer.Ordinal).ThenBy(k => k.Quest, StringComparer.Ordinal).ThenBy(k => k.Objective, StringComparer.Ordinal)
+            .Select(k => new QuestObjectiveEntry(k.Player, k.Quest, k.Objective)).ToList());
+
+    /// <inheritdoc />
+    public void ImportState(QuestSaveData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        _states.Clear();
+        _completedObjectives.Clear();
+        foreach (var e in data.States) _states[(e.PlayerId, e.QuestId)] = e.State;
+        foreach (var e in data.Objectives) _completedObjectives.Add((e.PlayerId, e.QuestId, e.ObjectiveId));
     }
 }
