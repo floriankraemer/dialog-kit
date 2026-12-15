@@ -14,7 +14,7 @@ DialogKit is a dialog toolkit for NPC conversations in Godot 4, written in C#. I
 - AI support: character personas, AI-generated lines with an authored fallback, and live role-play where the AI can only trigger authored outcomes. Providers: Anthropic API, Ollama, offline mock.
 - A Godot editor tab with a graph editor, generated inspector forms, validator panel and preview simulator.
 - An MCP server (`dialog_*` tools) so an AI client can author, validate and play-test dialogs.
-- Save and load through `Snapshot` and `Restore`, and a host-authoritative model for multiplayer.
+- Save and load of dialog state and open sessions (explicit, not automatic; see [saving.md](saving.md)), and a host-authoritative model for multiplayer.
 
 ## Install
 
@@ -77,6 +77,7 @@ In a Godot scene you use the `DialogRunner` node instead of driving the session 
 | [data-format.md](data-format.md) | The JSON format of characters, factions and dialogs |
 | [extending.md](extending.md) | Custom conditions, effects, node handlers and extensions |
 | [integration.md](integration.md) | Wiring DialogKit into a game: quests, standing, events, UI, saves, multiplayer, validation |
+| [saving.md](saving.md) | Saving and loading standing, quests, variables, visits and open sessions; nothing is saved automatically |
 | [ai.md](ai.md) | Personas, AI lines, live role-play, providers, safety and cost |
 | [localization.md](localization.md) | Key scheme, CSV workflow, built-in translations, missing-translation checks |
 | [editor.md](editor.md) | The Dialog editor tab |

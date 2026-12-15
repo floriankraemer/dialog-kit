@@ -6,13 +6,13 @@ The addon lives in `addons/dialogkit/`. Each layer may depend only on the layers
 
 | Layer | Namespace | Pure C# | Contents |
 | --- | --- | --- | --- |
-| `Core` | `DialogKit.Core` | yes | Model (`DialogGraph`, nodes, `ParamBag`), runtime (`DialogEngine`, `DialogSession`, `DialogServices`, `RoleplayController`), conditions, effects, events, standing (`StandingService`, `StandingTiers`), ports (`Ports.cs`), in-memory defaults (`Core/Memory`), handler registry (`Core/Registry`), built-in handlers (`Core/Builtins`) |
-| `Serialization` | `DialogKit.Serialization` | yes | `DialogJsonSerializer`, `DialogDatabase`, `DialogContentLoader`, `IContentSource`, `DialogValidator` (System.Text.Json) |
+| `Core` | `DialogKit.Core` | yes | Model (`DialogGraph`, nodes, `ParamBag`), runtime (`DialogEngine`, `DialogSession`, `DialogServices`, `RoleplayController`), conditions, effects, events, standing (`StandingService`, `StandingTiers`), ports (`Ports.cs`), in-memory defaults (`Core/Memory`, which are not saved automatically; `Core/Saving` exports and restores them, see [saving.md](saving.md)), handler registry (`Core/Registry`), built-in handlers (`Core/Builtins`) |
+| `Serialization` | `DialogKit.Serialization` | yes | `DialogJsonSerializer`, `DialogSaveJson`, `DialogDatabase`, `DialogContentLoader`, `IContentSource`, `DialogValidator` (System.Text.Json) |
 | `Localization` | `DialogKit.Localization` | yes | `LocalizationKeys`, `LocalizationKeyAssigner`, `LocalizationEntryCollector`, `LocalizationExporter`, CSV reader and writer, `InMemoryLocalizer`, `MissingTranslations` |
 | `Ai` | `DialogKit.Ai` | yes | `PersonaPromptBuilder`, `AiLineSynthesizer`, `CharacterRoleplayer`, `AnthropicProvider`, `OllamaProvider`, `MockAiProvider`, `AiProviderFactory` |
 | `Authoring` | `DialogKit.Authoring` | yes | The logic behind the editor: `GraphEditor` (commands, undo and redo), `NodeFactory`, `GraphLayouter`, `ParamFormBuilder`, `PreviewSimulator`, `ReferenceCatalog` |
 | `Mcp` | `DialogKit.Mcp` | yes | `DialogToolHost`, `DialogToolCatalog` and the tools, `IDialogWorkspace` with `FileSystemWorkspace` and `InMemoryWorkspace`, `McpStdioServer`, the bridge protocol (`BridgeDispatcher`, `BridgeClient`) |
-| `Godot` | `DialogKit.GodotAdapters` | no | `DialogRunner` node, `GodotLocalizer`, `GodotContentSource`, `GodotWorkspace`, `VariantConversion`, `LineBridgeServer` and the runtime bridge node `DialogMcpRuntimeBridge` (`Godot/Mcp/`) |
+| `Godot` | `DialogKit.GodotAdapters` | no | `DialogRunner` node, `DialogSaveFile`, `GodotLocalizer`, `GodotContentSource`, `GodotWorkspace`, `VariantConversion`, `LineBridgeServer` and the runtime bridge node `DialogMcpRuntimeBridge` (`Godot/Mcp/`) |
 | `Editor` | `DialogKit.Editor` | no (`#if TOOLS`) | `DialogKitPlugin` (EditorPlugin), the "Dialog" main-screen dock, graph view, inspector, validator panel, preview panel, editor bridge host. The controls draw and forward input; the logic sits in `Authoring` |
 
 Pure layers have no `using Godot`. They are compiled into the xUnit tests (`tests/DialogKit.Tests`) and into the stdio MCP server (`mcp-server/DialogKit.Mcp`). `LayerGuardTests` enforces that the pure layers stay free of Godot. `demo/` holds a sample game with content, translations and a UI.

@@ -8,7 +8,7 @@ DialogKit is an NPC dialog toolkit for Godot 4.8, written in C#. It does not ass
 - Conditions and effects as plug-in handlers. Ten conditions and seven effects are built in; your game adds more through `IDialogExtension`.
 - Standing per character and per faction, combined by a policy and grouped into tiers. Faction changes spill over to allied and rival factions.
 - Quest-aware options through `IQuestService`. The toolkit never stores quest data.
-- Events on a bus that your game systems subscribe to, session snapshots for save games, and a host-authoritative model for multiplayer.
+- Events on a bus that your game systems subscribe to, a host-authoritative model for multiplayer, and save/load of dialog state and open sessions (explicit: nothing is saved automatically, see [docs/saving.md](docs/saving.md)).
 - Localization with stable keys, CSV export in Godot's translation format, a missing-translation check, and built-in English and German texts for the toolkit's own strings.
 - Voice lines: audio files found by convention per locale (or set per node), played by `DialogRunner` through an audio player, and `Refresh()` to re-evaluate the open step after the game world changed.
 - Optional AI: character personas, AI-generated lines with an authored fallback, and live role-play that can only trigger outcomes the authors wrote. Providers: Anthropic API, Ollama, offline mock.
@@ -17,7 +17,9 @@ DialogKit is an NPC dialog toolkit for Godot 4.8, written in C#. It does not ass
 
 ## Quick start
 
-Copy `addons/dialogkit` into your project, build the C# solution, enable the plugin and put dialog JSON under `res://dialog/`. The quick start code, the architecture and the guides are in [docs/README.md](docs/README.md).
+Copy `addons/dialogkit` into your project, build the C# solution, enable the plugin and put dialog JSON under `res://dialog/`.
+
+DialogKit does not save dialog state on its own: standing, quests, variables and visit history live in memory and are lost when the game closes. Call `DialogSaveFile.Save` and `Load`, see [docs/saving.md](docs/saving.md). The quick start code, the architecture and the guides are in [docs/README.md](docs/README.md).
 
 ## Demo
 

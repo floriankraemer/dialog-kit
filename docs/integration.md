@@ -6,6 +6,8 @@ This page walks through connecting DialogKit to your game's systems. Examples us
 
 `DialogServices` is the bundle of everything a session needs. `DialogServicesFactory.CreateInMemory` fills it with the defaults below, and you replace the parts that belong to your game.
 
+**State is not saved automatically.** The in-memory stores lose standing, quests, variables and visit history when the game closes. Save and load them yourself with `DialogSaveFile` or `DialogSaveState`; see [saving.md](saving.md).
+
 | Port | Why | Default of `CreateInMemory` |
 | --- | --- | --- |
 | `IQuestService` | Reads and changes quest state | `InMemoryQuestService` (testing only) |
@@ -253,7 +255,7 @@ Loading content in Godot: `GodotContentSource("res://dialog")` reads the JSON fi
 
 A finished session has `NodeId == null` in its snapshot. `Outcome` holds how it ended, and a restored session reports it in its `EndStep`. `Snapshot()` throws on a session that was never started.
 
-Variables, standing, visits and quest state are not part of the snapshot. They live in the ports you provided, so save them with your own save data. Save both together, or a restored session may disagree with the world.
+Variables, standing, visits and quest state are not part of the snapshot. `DialogSaveState` and `DialogSaveFile` save them together with the open sessions; see [saving.md](saving.md). Save both together, or a restored session may disagree with the world.
 
 Most games save outside dialogs and need nothing here. Snapshot support matters for games that allow saving mid-conversation, or for rejoining a multiplayer session.
 

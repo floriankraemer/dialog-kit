@@ -56,6 +56,9 @@ public partial class DialogRunner : Node
     /// <summary>True while a session exists and has not ended.</summary>
     public bool IsRunning => Session is { IsFinished: false };
 
+    /// <summary>The state of the current session for a save game (see <see cref="DialogSaveFile"/>), or null when no dialog was started.</summary>
+    public DialogSnapshot? Snapshot() => Session is { Current: not null } s ? s.Snapshot() : null;
+
     /// <summary>Supplies the engine; must be called before starting a dialog.</summary>
     public void Initialize(IDialogEngine engine) => _engine = engine;
 
